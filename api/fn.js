@@ -978,7 +978,7 @@ function openapiSpec() {
   };
 }
 function llmsTxt(ctx) {
-  const base = `https://${ctx.req.headers.host || 'pipvault.vercel.app'}`;
+  const base = `https://${ctx.req.headers.host || 'pipvault-studio.vercel.app'}`;
   const body = `# PipVault Studio API
 
 Personal forex bot repository & testing lab. Vault data is scoped per device id (x-device-id header, 8-64 chars A-Za-z0-9_-). The owner control plane (Nexus Terminal) sends x-admin-token instead and targets any vault via ?device=.

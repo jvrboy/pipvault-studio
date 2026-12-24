@@ -5,7 +5,7 @@ backend: bot file vault with version archive, a deterministic Monte-Carlo backte
 CSV trade-log import, bot comparison, .set preset storage, a position-size calculator and
 full JSON backup/restore.
 
-**Live:** https://pipvault.vercel.app
+**Live:** https://pipvault-studio.vercel.app
 
 ## What is real
 
