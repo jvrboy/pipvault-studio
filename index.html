@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PipVault Studio — Personal Forex Bot Repository &amp; Testing Lab</title>
+  <meta name="description" content="PipVault Studio — personal forex bot repository, version archive, Monte-Carlo backtest lab, bot comparison and risk tooling. Private vault, real backend." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233B82F6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l5-5 4 3 7-8'/%3E%3Cpath d='M15 7h4v4'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/pipvault.css" />
+  <script src="/vendor/chart.umd.min.js" defer></script>
+  <script src="/vendor/lucide.min.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .dark ::-webkit-scrollbar-thumb { background: #26324A; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    .dark ::-webkit-scrollbar-thumb:hover { background: #364768; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .tab-panel { display: none; animation: fadeIn 180ms ease-out; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .drop-active {
+      border-color: #3B82F6 !important;
+      background-color: rgba(59, 130, 246, 0.08) !important;
+    }
+    body { overflow-x: hidden; }
+    .spin { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .offline-banner { background: repeating-linear-gradient(45deg, #7C2D12, #7C2D12 12px, #92400E 12px, #92400E 24px); }
+  </style>
+</head>
+<body class="bg-canvas-light text-slate-900 dark:bg-canvas-dark dark:text-slate-100 antialiased transition-colors duration-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Offline / error banner -->
+  <div id="offline-banner" class="hidden offline-banner text-amber-100 text-xs font-medium px-4 py-2 text-center">
+    <span id="offline-banner-text">Vault backend unreachable — retrying is safe. Showing cached view.</span>
+    <button onclick="loadAll(true)" class="underline font-semibold ml-2">Retry now</button>
+  </div>
+
+  <!-- Main Shell -->
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-panel-light dark:bg-panel-dark border-r border-slate-200 dark:border-slate-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand Header -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-sm shadow-blue-600/30">
+            <i data-lucide="cpu" class="w-4 h-4 text-white"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="font-semibold text-sm tracking-tight text-slate-900 dark:text-white">PipVault <span class="text-blue-500">Studio</span></div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Personal Forex Bot Hub</div>
+          </div>
+        </div>
+        <button class="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500" onclick="toggleMobileSidebar(false)" aria-label="Close menu">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Workspace</div>
+        <button data-tab="overview" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+          <span>Overview</span>
+        </button>
+        <button data-tab="vault" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <span class="flex items-center gap-3">
+            <i data-lucide="folder-git-2" class="w-4 h-4 shrink-0"></i>
+            <span>Bot Vault</span>
+          </span>
+          <span id="nav-bot-count" class="text-[11px] mono px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </button>
+        <button data-tab="upload" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="upload-cloud" class="w-4 h-4 shrink-0"></i>
+          <span>Upload Studio</span>
+        </button>
+
+        <div class="px-3 pt-4 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Analysis &amp; Testing</div>
+        <button data-tab="backtest" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>
+          <span>Backtest Lab</span>
+        </button>
+        <button data-tab="compare" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="git-compare-arrows" class="w-4 h-4 shrink-0"></i>
+          <span>Compare Bots</span>
+        </button>
+
+        <div class="px-3 pt-4 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Utilities</div>
+        <button data-tab="presets" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
+          <span>Presets &amp; Risk Calc</span>
+        </button>
+        <button data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="database-backup" class="w-4 h-4 shrink-0"></i>
+          <span>Backup &amp; Settings</span>
+        </button>
+      </nav>
+
+      <!-- Storage Footer -->
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800/80 shrink-0">
+        <div class="rounded-xl bg-subtle-light dark:bg-subtle-dark p-3">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-blue-500"></i>
+              Server Vault
+            </span>
+            <span id="sidebar-storage-text" class="mono text-[11px] text-slate-500 dark:text-slate-400">—</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+            <div id="sidebar-storage-bar" class="h-full bg-blue-500 rounded-full transition-all duration-300" style="width: 2%"></div>
+          </div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">Supabase-backed · export anytime</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 h-16 px-4 sm:px-6 bg-panel-light/90 dark:bg-panel-dark/90 backdrop-blur border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300" onclick="toggleMobileSidebar(true)" aria-label="Open menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base sm:text-lg font-semibold tracking-tight truncate">Overview</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">Personal EA &amp; algorithmic trading vault summary</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="switchTab('upload')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium transition-colors shadow-sm shadow-blue-600/20">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Upload Bot</span>
+          </button>
+          <button onclick="exportVaultBackup()" title="Download full vault backup JSON" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+            <i data-lucide="download" class="w-4 h-4"></i>
+          </button>
+          <button id="theme-toggle" onclick="toggleTheme()" title="Toggle light / dark theme" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Main Body -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- ==================== TAB 1: OVERVIEW ==================== -->
+        <section id="tab-overview" class="tab-panel active space-y-6">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Bots Stored</span>
+                <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center"><i data-lucide="boxes" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-total-bots" class="text-2xl font-bold mono tracking-tight">—</div>
+              <div id="kpi-total-versions" class="text-xs text-slate-500 dark:text-slate-400 mt-1">—</div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Active / Ready</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-active-bots" class="text-2xl font-bold mono tracking-tight text-emerald-500">—</div>
+              <div id="kpi-testing-bots" class="text-xs text-slate-500 dark:text-slate-400 mt-1">—</div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Avg Win Rate</span>
+                <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center"><i data-lucide="target" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-avg-wr" class="text-2xl font-bold mono tracking-tight">—</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Across tested bots</div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Top Profit Factor</span>
+                <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-best-pf" class="text-2xl font-bold mono tracking-tight">—</div>
+              <div id="kpi-best-bot" class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">—</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div class="xl:col-span-2 rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-sm font-semibold">Portfolio Equity Preview</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Latest saved backtest per bot, normalized to <span class="mono">$10,000</span></p>
+                </div>
+                <button onclick="switchTab('compare')" class="text-xs font-medium text-blue-500 hover:text-blue-400 flex items-center gap-1">
+                  Compare all <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="overview-equity-chart"></canvas>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 flex flex-col">
+              <div class="mb-4">
+                <h2 class="text-sm font-semibold">Bots by Platform</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Distribution of stored EA &amp; script files</p>
+              </div>
+              <div class="relative h-56 w-full flex-1 flex items-center justify-center">
+                <canvas id="overview-platform-chart"></canvas>
+              </div>
+              <div id="overview-platform-legend" class="mt-4 grid grid-cols-2 gap-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Recent Activity + Quick Actions -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div class="xl:col-span-2 rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-semibold">Recent Vault Activity</h2>
+                <span class="text-xs text-slate-500 dark:text-slate-400">Latest actions</span>
+              </div>
+              <div id="activity-log-list" class="divide-y divide-slate-200 dark:divide-slate-800/80 max-h-72 overflow-y-auto"></div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <h2 class="text-sm font-semibold mb-1">Quick Actions</h2>
+              <button onclick="switchTab('upload')" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500/60 hover:bg-blue-500/5 transition-colors text-left">
+                <div class="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0"><i data-lucide="file-up" class="w-4 h-4"></i></div>
+                <div>
+                  <div class="text-sm font-medium">Upload Bot File</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">.mq4, .mq5, .ex4, .ex5, .py, .cs, .pine</div>
+                </div>
+              </button>
+              <button onclick="switchTab('backtest')" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/60 hover:bg-emerald-500/5 transition-colors text-left">
+                <div class="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0"><i data-lucide="play" class="w-4 h-4"></i></div>
+                <div>
+                  <div class="text-sm font-medium">Run Backtest Simulation</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Seeded Monte-Carlo or import CSV report</div>
+                </div>
+              </button>
+              <button onclick="switchTab('presets')" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500/60 hover:bg-indigo-500/5 transition-colors text-left">
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0"><i data-lucide="calculator" class="w-4 h-4"></i></div>
+                <div>
+                  <div class="text-sm font-medium">Position Size Calculator</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Exact lot sizing &amp; risk-to-reward</div>
+                </div>
+              </button>
+              <button onclick="exportVaultBackup()" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-amber-500/60 hover:bg-amber-500/5 transition-colors text-left">
+                <div class="w-9 h-9 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0"><i data-lucide="archive" class="w-4 h-4"></i></div>
+                <div>
+                  <div class="text-sm font-medium">Export Full Backup</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Save every bot &amp; history as JSON</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: BOT VAULT ==================== -->
+        <section id="tab-vault" class="tab-panel space-y-5">
+          <!-- Toolbar -->
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+            <div class="flex flex-col md:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="vault-search" type="text" placeholder="Search bots by name, pair (e.g. XAU/USD), tag, or filename..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" oninput="renderVault()" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="filter-platform" onchange="renderVault()" class="px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="all">All Platforms</option>
+                  <option value="MT5">MT5 (.mq5/.ex5)</option>
+                  <option value="MT4">MT4 (.mq4/.ex4)</option>
+                  <option value="Python">Python (.py)</option>
+                  <option value="cTrader">cTrader (.cs)</option>
+                  <option value="PineScript">PineScript (.pine)</option>
+                  <option value="Other">Other</option>
+                </select>
+                <select id="filter-strategy" onchange="renderVault()" class="px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="all">All Strategies</option>
+                  <option value="Trend">Trend</option>
+                  <option value="Scalping">Scalping</option>
+                  <option value="Breakout">Breakout</option>
+                  <option value="Mean Reversion">Mean Reversion</option>
+                  <option value="Grid">Grid</option>
+                  <option value="News">News</option>
+                </select>
+                <select id="filter-status" onchange="renderVault()" class="px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="all">All Statuses</option>
+                  <option value="Active">Active</option>
+                  <option value="Testing">Testing</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Archived">Archived</option>
+                </select>
+                <select id="vault-sort" onchange="renderVault()" class="px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="updated">Sort: Recently Updated</option>
+                  <option value="name">Sort: Name (A–Z)</option>
+                  <option value="winrate">Sort: Highest Win Rate</option>
+                  <option value="pf">Sort: Best Profit Factor</option>
+                  <option value="starred">Sort: Starred First</option>
+                </select>
+                <div class="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                  <button id="view-grid-btn" onclick="setVaultView('grid')" class="p-2 bg-blue-600 text-white" title="Grid View">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                  </button>
+                  <button id="view-table-btn" onclick="setVaultView('table')" class="p-2 bg-subtle-light dark:bg-subtle-dark text-slate-500" title="Table View">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div id="vault-result-summary">—</div>
+              <button onclick="resetVaultFilters()" class="hover:text-blue-500 transition-colors">Clear filters</button>
+            </div>
+          </div>
+
+          <!-- Vault Container -->
+          <div id="vault-grid-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          <div id="vault-table-container" class="hidden rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 overflow-x-auto"></div>
+        </section>
+
+        <!-- ==================== TAB 3: UPLOAD STUDIO ==================== -->
+        <section id="tab-upload" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <!-- Left: Dropzone / Code Entry -->
+            <div class="lg:col-span-2 space-y-4">
+              <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5">
+                <div class="flex items-center justify-between mb-4">
+                  <h2 class="text-sm font-semibold">1. Select or Create Bot File</h2>
+                  <div class="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
+                    <button id="mode-file-btn" onclick="setUploadMode('file')" class="px-2.5 py-1 bg-blue-600 text-white font-medium">File</button>
+                    <button id="mode-code-btn" onclick="setUploadMode('code')" class="px-2.5 py-1 bg-subtle-light dark:bg-subtle-dark text-slate-500 font-medium">Paste Code</button>
+                  </div>
+                </div>
+
+                <!-- File Upload Mode -->
+                <div id="upload-mode-file">
+                  <div id="drop-zone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center cursor-pointer transition-colors hover:border-blue-500" onclick="document.getElementById('bot-file-input').click()">
+                    <input id="bot-file-input" type="file" class="hidden" onchange="handleBotFileSelect(event)" />
+                    <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                      <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-sm font-medium mb-1">Drop your bot file here, or click to browse</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Accepts .mq4, .mq5, .ex4, .ex5, .py, .cs, .pine, .set, .zip, .txt (max ~2.5MB)</p>
+                  </div>
+                  <div id="selected-file-card" class="hidden mt-4 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 p-3.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
+                          <i data-lucide="file-code-2" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <div id="sf-name" class="text-sm font-medium mono truncate"></div>
+                          <div id="sf-meta" class="text-xs text-slate-500 dark:text-slate-400 mono"></div>
+                        </div>
+                      </div>
+                      <button type="button" onclick="clearSelectedUpload()" class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-red-500">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                    <div id="sf-hash" class="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700 text-[11px] mono text-slate-500 truncate"></div>
+                  </div>
+                </div>
+
+                <!-- Paste Code Mode -->
+                <div id="upload-mode-code" class="hidden space-y-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Filename (with extension)</label>
+                    <input id="manual-filename" type="text" placeholder="e.g. GoldScalper_v2.mq5" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Bot Source Code / Script</label>
+                    <textarea id="manual-code" rows="10" placeholder="// Paste your MQL4, MQL5, Python, C#, or PineScript source code here..." class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-blue-500/5 border border-blue-500/20 p-4 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                <div class="font-semibold text-blue-500 flex items-center gap-1.5">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i>
+                  Private Vault Guarantee
+                </div>
+                <p>Your bots are stored in your own private vault, keyed to this device — no public listings, no shared access. Binary files (like compiled <span class="mono">.ex4</span> / <span class="mono">.ex5</span>) are kept intact for exact byte-for-byte download, and you can export a full JSON backup whenever you want.</p>
+              </div>
+            </div>
+
+            <!-- Right: Metadata Form -->
+            <form id="upload-form" onsubmit="submitBotUpload(event)" class="lg:col-span-3 rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold">2. Bot Details &amp; Organization</h2>
+                <select id="upload-target-bot" onchange="handleVersionTargetChange()" class="px-2.5 py-1.5 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="new">Save as New Bot</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Bot Name *</label>
+                  <input id="up-name" type="text" required placeholder="e.g. London Breakout Pro" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Version *</label>
+                  <input id="up-version" type="text" required value="v1.0.0" placeholder="v1.0.0" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Platform</label>
+                  <select id="up-platform" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="MT5">MT5 (.mq5 / .ex5)</option>
+                    <option value="MT4">MT4 (.mq4 / .ex4)</option>
+                    <option value="Python">Python (.py)</option>
+                    <option value="cTrader">cTrader (.cs)</option>
+                    <option value="PineScript">PineScript (.pine)</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Strategy Category</label>
+                  <select id="up-strategy" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="Trend">Trend Following</option>
+                    <option value="Scalping">Scalping</option>
+                    <option value="Breakout">Breakout</option>
+                    <option value="Mean Reversion">Mean Reversion</option>
+                    <option value="Grid">Grid / Martingale</option>
+                    <option value="News">News Trading</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Target Pairs (comma separated)</label>
+                  <input id="up-pairs" type="text" placeholder="EUR/USD, GBP/USD, XAU/USD" value="EUR/USD" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Timeframe</label>
+                  <select id="up-timeframe" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option>M1</option><option>M5</option><option selected>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Status</label>
+                  <select id="up-status" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="Testing">Testing</option>
+                    <option value="Active">Active</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Archived">Archived</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Risk Profile</label>
+                  <select id="up-risk" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="Low">Low Risk</option>
+                    <option value="Medium" selected>Medium Risk</option>
+                    <option value="High">High Risk</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tags (comma separated)</label>
+                <input id="up-tags" type="text" placeholder="prop-firm-safe, london-session, trailing-sl" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Description / Changelog Notes</label>
+                <textarea id="up-notes" rows="3" placeholder="Entry rules, recommended broker spread, trailing stop settings, or what changed in this version..." class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+              </div>
+
+              <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="resetUploadForm()" class="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Reset</button>
+                <button type="submit" id="upload-submit-btn" class="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors shadow-sm shadow-blue-600/20">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  Save to Bot Vault
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: BACKTEST LAB ==================== -->
+        <section id="tab-backtest" class="tab-panel space-y-6">
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+              <span><strong>Deterministic Engine:</strong> Runs a seeded Monte-Carlo style backtest on the server — same seed always reproduces the same run. Raise <span class="mono">runs</span> for a probability band, or upload a real MT4/MT5/cTrader CSV trade log to visualize live results.</span>
+            </div>
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 font-medium transition-colors">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              Import CSV Trades
+              <input id="csv-trade-import" type="file" accept=".csv,.txt" class="hidden" onchange="importTradeCSV(event)" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+            <!-- Parameters Panel -->
+            <div class="xl:col-span-1 rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 h-fit">
+              <h2 class="text-sm font-semibold flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-blue-500"></i>
+                Test Configuration
+              </h2>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Select Bot</label>
+                <select id="bt-bot" onchange="onBacktestBotChange()" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Pair</label>
+                  <select id="bt-pair" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono">
+                    <option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>GBP/JPY</option><option>XAU/USD</option><option>AUD/USD</option><option>USD/ZAR</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Timeframe</label>
+                  <select id="bt-tf" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono">
+                    <option>M1</option><option>M5</option><option selected>M15</option><option>H1</option><option>H4</option><option>D1</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Initial Balance</label>
+                  <input id="bt-balance" type="number" value="10000" min="100" step="100" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Risk / Trade (%)</label>
+                  <input id="bt-risk" type="number" value="1.5" min="0.1" max="20" step="0.1" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Target Win Rate %</label>
+                  <input id="bt-winrate" type="number" value="58" min="10" max="95" step="1" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Risk:Reward (1:X)</label>
+                  <input id="bt-rr" type="number" value="1.8" min="0.3" max="10" step="0.1" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Spread (pips)</label>
+                  <input id="bt-spread" type="number" value="0.8" min="0" max="20" step="0.1" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Total Trades</label>
+                  <input id="bt-trades" type="number" value="120" min="20" max="500" step="10" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">MC Runs (1–50)</label>
+                  <input id="bt-runs" type="number" value="1" min="1" max="50" step="1" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" title="Monte Carlo runs — 1 = single deterministic run, >1 adds probability bands" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Seed (optional)</label>
+                  <input id="bt-seed" type="number" min="0" max="2147483647" placeholder="random" class="w-full px-2.5 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs mono" title="Same seed = same result" />
+                </div>
+              </div>
+
+              <button onclick="runBacktest()" id="bt-run-btn" class="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors shadow-sm shadow-emerald-600/20">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                Run Simulation
+              </button>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="saveBacktestToBot()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition-colors">
+                  <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+                  Save to Bot
+                </button>
+                <button onclick="exportBacktestCSV()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  Export CSV
+                </button>
+              </div>
+            </div>
+
+            <!-- Results Area -->
+            <div class="xl:col-span-3 space-y-5">
+              <!-- KPI Strip -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Net Profit</div>
+                  <div id="bt-kpi-profit" class="text-base font-bold mono mt-0.5">—</div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">ROI %</div>
+                  <div id="bt-kpi-roi" class="text-base font-bold mono mt-0.5">—</div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Win Rate</div>
+                  <div id="bt-kpi-wr" class="text-base font-bold mono mt-0.5">—</div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Profit Factor</div>
+                  <div id="bt-kpi-pf" class="text-base font-bold mono mt-0.5">—</div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Max Drawdown</div>
+                  <div id="bt-kpi-dd" class="text-base font-bold mono mt-0.5 text-red-500">—</div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Sharpe Est.</div>
+                  <div id="bt-kpi-sharpe" class="text-base font-bold mono mt-0.5">—</div>
+                </div>
+              </div>
+
+              <!-- Monte Carlo summary strip -->
+              <div id="bt-mc-strip" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+              <!-- Charts -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4">
+                  <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Equity Curve</h3>
+                    <span id="bt-source-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-medium">—</span>
+                  </div>
+                  <div class="relative h-64 w-full">
+                    <canvas id="bt-equity-chart"></canvas>
+                  </div>
+                </div>
+                <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-4">
+                  <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Drawdown (%)</h3>
+                  </div>
+                  <div class="relative h-64 w-full">
+                    <canvas id="bt-drawdown-chart"></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Trade Ledger -->
+              <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-sm font-semibold">Trade Ledger</h3>
+                  <div class="flex items-center gap-2">
+                    <select id="bt-ledger-filter" onchange="renderTradeLedger()" class="px-2 py-1 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-xs">
+                      <option value="all">All Trades</option>
+                      <option value="win">Winners Only</option>
+                      <option value="loss">Losers Only</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-subtle-light dark:bg-subtle-dark text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th class="px-4 py-2.5">#</th>
+                        <th class="px-4 py-2.5">Date</th>
+                        <th class="px-4 py-2.5">Type</th>
+                        <th class="px-4 py-2.5">Pair</th>
+                        <th class="px-4 py-2.5 text-right">Lots</th>
+                        <th class="px-4 py-2.5 text-right">Pips</th>
+                        <th class="px-4 py-2.5 text-right">P/L</th>
+                        <th class="px-4 py-2.5 text-right">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bt-ledger-body" class="divide-y divide-slate-200 dark:divide-slate-800/80 mono"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 5: COMPARE BOTS ==================== -->
+        <section id="tab-compare" class="tab-panel space-y-6">
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5">
+            <h2 class="text-sm font-semibold mb-1">Select up to 4 Bots to Compare Side-by-Side</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Click bots below to toggle them in the comparison matrix and overlay chart. Equity curves come from each bot's latest saved backtest.</p>
+            <div id="compare-selector" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5">
+              <h3 class="text-sm font-semibold mb-4">Normalized Equity Curves ($10,000 start)</h3>
+              <div class="relative h-72 w-full">
+                <canvas id="compare-equity-chart"></canvas>
+              </div>
+            </div>
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5">
+              <h3 class="text-sm font-semibold mb-4">Win Rate vs Drawdown</h3>
+              <div class="relative h-72 w-full">
+                <canvas id="compare-bar-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <table id="compare-table" class="w-full text-left border-collapse"></table>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: PRESETS & RISK CALC ==================== -->
+        <section id="tab-presets" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- Risk Calculator -->
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <h2 class="text-sm font-semibold flex items-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4 text-indigo-500"></i>
+                Position Size Calculator
+              </h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Account Balance</label>
+                  <input id="rc-balance" type="number" value="10000" min="1" step="100" oninput="calcRisk()" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Risk per Trade (%)</label>
+                  <input id="rc-risk-pct" type="number" value="1" min="0.01" max="100" step="0.1" oninput="calcRisk()" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Stop Loss (pips)</label>
+                  <input id="rc-sl" type="number" value="25" min="0.1" step="1" oninput="calcRisk()" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Pip Value per Lot</label>
+                  <input id="rc-pip-val" type="number" value="10" min="0.01" step="1" oninput="calcRisk()" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 text-center">
+                <div class="rounded-xl bg-subtle-light dark:bg-subtle-dark p-3">
+                  <div class="text-[10px] text-slate-500">Lot Size</div>
+                  <div id="rc-out-lots" class="text-lg font-bold mono mt-1 text-blue-500">—</div>
+                </div>
+                <div class="rounded-xl bg-subtle-light dark:bg-subtle-dark p-3">
+                  <div class="text-[10px] text-slate-500">Risk Amount</div>
+                  <div id="rc-out-risk" class="text-lg font-bold mono mt-1 text-amber-500">—</div>
+                </div>
+                <div class="rounded-xl bg-subtle-light dark:bg-subtle-dark p-3">
+                  <div class="text-[10px] text-slate-500">Units</div>
+                  <div id="rc-out-units" class="text-lg font-bold mono mt-1 text-slate-700 dark:text-slate-200">—</div>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="bg-subtle-light dark:bg-subtle-dark text-slate-500 uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th class="px-3 py-2">R:R</th>
+                      <th class="px-3 py-2 text-right">Target Pips</th>
+                      <th class="px-3 py-2 text-right">Profit at Target</th>
+                      <th class="px-3 py-2 text-right">Balance if Won</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rc-rr-table" class="divide-y divide-slate-200 dark:divide-slate-700/60 mono"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Presets -->
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div>
+                <h2 class="text-sm font-semibold flex items-center gap-2">
+                  <i data-lucide="file-cog" class="w-4 h-4 text-emerald-500"></i>
+                  Parameter Presets (.SET Files)
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Store broker-specific input presets and download them anytime.</p>
+              </div>
+
+              <form onsubmit="addPreset(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700">
+                <input id="pr-name" type="text" required placeholder="Preset name (e.g. FTMO Low Risk)" class="px-3 py-1.5 rounded-lg bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-700 text-xs" />
+                <select id="pr-bot" class="px-3 py-1.5 rounded-lg bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-700 text-xs"></select>
+                <textarea id="pr-content" rows="2" required placeholder="LotSize=0.10&#10;MaxSpread=15&#10;StopLoss=250" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-700 text-xs mono"></textarea>
+                <button type="submit" class="sm:col-span-2 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors">Save Preset (.set)</button>
+              </form>
+
+              <div id="presets-list" class="space-y-2.5 max-h-72 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 7: BACKUP & SETTINGS ==================== -->
+        <section id="tab-settings" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <h2 class="text-sm font-semibold flex items-center gap-2">
+                <i data-lucide="database-backup" class="w-4 h-4 text-blue-500"></i>
+                Full Vault Backup &amp; Restore
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Export your entire personal bot library, version history, presets, and saved backtest runs into one portable <span class="mono">.json</span> file.</p>
+              <div class="flex flex-wrap gap-3">
+                <button onclick="exportVaultBackup()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  Download Backup (.json)
+                </button>
+                <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium transition-colors">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  Restore Backup
+                  <input type="file" accept=".json" class="hidden" onchange="importVaultBackup(event)" />
+                </label>
+              </div>
+              <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                <div>Stored bots: <span id="st-bot-count" class="mono font-medium text-slate-700 dark:text-slate-200">0</span></div>
+                <div>Stored presets: <span id="st-preset-count" class="mono font-medium text-slate-700 dark:text-slate-200">0</span></div>
+                <div>Total vault size: <span id="st-vault-size" class="mono font-medium text-slate-700 dark:text-slate-200">—</span></div>
+                <div>Saved backtests: <span id="st-test-count" class="mono font-medium text-slate-700 dark:text-slate-200">0</span></div>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <h2 class="text-sm font-semibold flex items-center gap-2">
+                <i data-lucide="settings-2" class="w-4 h-4 text-indigo-500"></i>
+                Preferences &amp; Vault Cleanup
+              </h2>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-medium">Display Currency</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Used in risk calculator and backtest summaries</div>
+                  </div>
+                  <select id="setting-currency" onchange="changeCurrency(this.value)" class="px-3 py-1.5 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm mono">
+                    <option value="USD">USD ($)</option>
+                    <option value="ZAR">ZAR (R)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                  </select>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-medium">Interface Theme</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Switch between dark trading desk and light mode</div>
+                  </div>
+                  <button onclick="toggleTheme()" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium">Toggle Theme</button>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-medium">Vault Device ID</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Your private vault key on this browser</div>
+                  </div>
+                  <code id="setting-device" class="text-[10px] mono px-2 py-1 rounded bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700"></code>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                <button onclick="openConfirmModal('Reset Entire Vault?', 'This will permanently delete all bots, versions, presets, and test history stored in your vault. Export a backup first if you need to keep anything.', resetVaultCompletely)" class="px-3 py-2 rounded-lg border border-red-500/40 text-red-500 hover:bg-red-500/10 text-xs font-medium transition-colors">Reset Vault to Empty</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== BOT INSPECTOR MODAL ==================== -->
+  <div id="inspector-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-4xl max-h-[90vh] rounded-2xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 id="ins-title" class="text-base font-semibold truncate">Bot Name</h2>
+            <span id="ins-version" class="text-[11px] mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500">v1.0.0</span>
+          </div>
+          <p id="ins-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mono truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="ins-download-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Download
+          </button>
+          <button id="ins-test-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">
+            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Test
+          </button>
+          <button onclick="closeInspector()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inspector Tabs -->
+      <div class="px-5 border-b border-slate-200 dark:border-slate-800 flex gap-5 text-xs font-medium shrink-0">
+        <button onclick="setInspectorTab('code')" data-ins-tab="code" class="ins-tab py-3 border-b-2 border-blue-500 text-blue-500">Source Code</button>
+        <button onclick="setInspectorTab('details')" data-ins-tab="details" class="ins-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Details &amp; Status</button>
+        <button onclick="setInspectorTab('versions')" data-ins-tab="versions" class="ins-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Version History</button>
+        <button onclick="setInspectorTab('tests')" data-ins-tab="tests" class="ins-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-300">Saved Tests</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div id="ins-panel-code">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Stored file preview</span>
+            <button onclick="copyInspectorCode()" class="text-xs text-blue-500 hover:text-blue-400 inline-flex items-center gap-1">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy code
+            </button>
+          </div>
+          <pre id="ins-code-preview" class="p-4 rounded-xl bg-slate-950 text-slate-100 text-xs mono overflow-x-auto max-h-96 leading-relaxed"></pre>
+        </div>
+
+        <div id="ins-panel-details" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Status</label>
+              <select id="ins-edit-status" onchange="updateInspectedBotField('status', this.value)" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="Active">Active</option><option value="Testing">Testing</option><option value="Draft">Draft</option><option value="Archived">Archived</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Risk Level</label>
+              <select id="ins-edit-risk" onchange="updateInspectedBotField('risk', this.value)" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm">
+                <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">Notes / Changelog</label>
+            <textarea id="ins-edit-notes" rows="4" onblur="updateInspectedBotField('notes', this.value)" class="w-full px-3 py-2 rounded-lg bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+          </div>
+          <div id="ins-meta-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+        </div>
+
+        <div id="ins-panel-versions" class="hidden space-y-2.5"></div>
+        <div id="ins-panel-tests" class="hidden space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-PAGE CONFIRM MODAL ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-base font-semibold">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-500 dark:text-slate-400"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== API LAYER ====================
+    const CURRENCY_SYMBOLS = { USD: '$', ZAR: 'R', EUR: '€', GBP: '£' };
+    const CHART_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#EC4899', '#14B8A6'];
+    const CACHE_KEY = 'pipvault.cache.v1';
+    const PREFS_KEY = 'pipvault.prefs.v1';
+    const DEVICE_KEY = 'pipvault.device.v1';
+
+    function deviceId() {
+      let id = null;
+      try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+      if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+        id = (crypto.randomUUID ? crypto.randomUUID() : 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+        try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+      }
+      return id;
+    }
+    const DEVICE = deviceId();
+
+    async function api(path, { method = 'GET', body, params } = {}) {
+      const url = new URL('/api' + path, location.origin);
+      if (params) for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
+      let res;
+      try {
+        res = await fetch(url, {
+          method, redirect: 'follow',
+          headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), 'x-device-id': DEVICE },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (e) {
+        throw Object.assign(new Error('Network error — vault backend unreachable'), { network: true });
+      }
+      const text = await res.text().catch(() => '');
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = { raw: text.slice(0, 200) }; }
+      if (!res.ok) {
+        throw Object.assign(new Error((data && (data.message || data.error)) || `Server error ${res.status}`), { status: res.status, data });
+      }
+      return data;
+    }
+
+    // ==================== STATE ====================
+    let state = {
+      currency: 'USD',
+      theme: 'dark',
+      vaultView: 'grid',
+      bots: [],
+      presets: [],
+      activity: [],
+      stats: null,
+      backtests: [],          // recent saved runs (device-wide)
+      compareIds: [],
+      offline: false
+    };
+
+    let currentUploadFile = null; // { filename, size, mime, isBinary, content }
+    let uploadMode = 'file';
+    let lastBacktest = null;   // latest backtest response object
+    let inspectedBotId = null;
+    let confirmCallback = null;
+    let loadingCount = 0;
+
+    let overviewEquityChart = null;
+    let overviewPlatformChart = null;
+    let btEquityChart = null;
+    let btDrawdownChart = null;
+    let compareEquityChart = null;
+    let compareBarChart = null;
+
+    const TAB_META = {
+      overview: { title: 'Overview', subtitle: 'Personal EA & algorithmic trading vault summary' },
+      vault: { title: 'Bot Vault', subtitle: 'Organize, filter, preview, and download your forex bots anytime' },
+      upload: { title: 'Upload Studio', subtitle: 'Store new bot files or attach version updates safely' },
+      backtest: { title: 'Backtest Lab', subtitle: 'Seeded Monte-Carlo simulation or imported CSV trade logs' },
+      compare: { title: 'Compare Bots', subtitle: 'Side-by-side equity curves and performance metrics' },
+      presets: { title: 'Presets & Risk Calc', subtitle: 'Position sizing calculator and downloadable .set parameter files' },
+      settings: { title: 'Backup & Settings', subtitle: 'Export/restore full vault snapshots and manage preferences' }
+    };
+
+    function loadPrefs() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        if (p.currency) state.currency = p.currency;
+        if (p.theme) state.theme = p.theme;
+        if (p.vaultView) state.vaultView = p.vaultView;
+        if (Array.isArray(p.compareIds)) state.compareIds = p.compareIds;
+      } catch (e) {}
+    }
+    function savePrefs() {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+          currency: state.currency, theme: state.theme, vaultView: state.vaultView, compareIds: state.compareIds,
+        }));
+      } catch (e) {}
+    }
+
+    function setOffline(on, msg) {
+      state.offline = on;
+      const banner = document.getElementById('offline-banner');
+      if (on) {
+        document.getElementById('offline-banner-text').textContent = msg || 'Vault backend unreachable — showing cached view (read-only).';
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function loadAll(interactive = false) {
+      try {
+        loading(true);
+        const [botsRes, stats, activity] = await Promise.all([
+          api('/v1/bots'),
+          api('/v1/stats').catch(() => null),
+          api('/v1/activity', { params: { limit: 25 } }).catch(() => null),
+        ]);
+        state.bots = botsRes.items || [];
+        state.stats = stats;
+        state.activity = activity ? (activity.items || []) : [];
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), bots: state.bots })); } catch (e) {}
+        setOffline(false);
+        try {
+          api('/v1/backtests', { params: { limit: 50 } }).then(r => { state.backtests = r.items || []; }).catch(() => {});
+        } catch (e) {}
+      } catch (e) {
+        // fall back to the last known-good cache, clearly labeled
+        let cache = null;
+        try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e2) {}
+        state.bots = cache && Array.isArray(cache.bots) ? cache.bots : [];
+        state.stats = null;
+        setOffline(true, (e && e.network) ? 'Vault backend unreachable — showing cached view (read-only).' : `Vault error: ${e.message}`);
+        if (interactive) showToast('Still unreachable — check your connection.', 'error');
+      } finally {
+        loading(false);
+      }
+      refreshAllViews();
+    }
+
+    function loading(on) {
+      loadingCount = Math.max(0, loadingCount + (on ? 1 : -1));
+      document.documentElement.style.cursor = loadingCount > 0 ? 'progress' : '';
+    }
+
+    function refreshAllViews() {
+      renderOverview();
+      renderVault();
+      populateUploadTargetDropdown();
+      populateBacktestBotSelect();
+      updateStorageMeter();
+      const active = document.querySelector('.tab-panel.active');
+      if (active && active.id === 'tab-compare') renderCompare();
+      if (active && active.id === 'tab-presets') { populatePresetBotSelect(); renderPresets(); }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    // ==================== FORMAT HELPERS ====================
+    function formatBytes(bytes) {
+      if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+    function formatCurrency(val) {
+      const sym = CURRENCY_SYMBOLS[state.currency] || '$';
+      const num = Number(val) || 0;
+      const abs = Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return num < 0 ? `-${sym}${abs}` : `${sym}${abs}`;
+    }
+    function timeAgo(ts) {
+      if (!ts) return '';
+      const diff = Math.max(0, Date.now() - new Date(ts).getTime());
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    }
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // ==================== TOASTS & MODALS ====================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-red-600 text-white border-red-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400',
+        info: 'bg-blue-600 text-white border-blue-500'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-200 ${colors[type] || colors.info}`;
+      div.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(6px)';
+        setTimeout(() => div.remove(), 220);
+      }, 3400);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    // ==================== NAVIGATION & THEME ====================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      const panel = document.getElementById(`tab-${tabId}`);
+      if (panel) panel.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        const hasBadge = btn.dataset.tab === 'vault';
+        const alignCls = hasBadge ? 'justify-between' : 'gap-3';
+        btn.className = isActive
+          ? `nav-btn w-full flex items-center ${alignCls} px-3 py-2.5 rounded-lg text-sm font-medium bg-blue-600/10 text-blue-600 dark:text-blue-400 transition-colors`
+          : `nav-btn w-full flex items-center ${alignCls} px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100 transition-colors`;
+      });
+
+      const meta = TAB_META[tabId] || TAB_META.overview;
+      document.getElementById('page-title').textContent = meta.title;
+      document.getElementById('page-subtitle').textContent = meta.subtitle;
+
+      toggleMobileSidebar(false);
+
+      if (tabId === 'overview') renderOverview();
+      if (tabId === 'vault') renderVault();
+      if (tabId === 'upload') populateUploadTargetDropdown();
+      if (tabId === 'backtest') { populateBacktestBotSelect(); if (!lastBacktest && state.bots.length) runBacktest(); }
+      if (tabId === 'compare') renderCompare();
+      if (tabId === 'presets') { populatePresetBotSelect(); renderPresets(); calcRisk(); }
+      if (tabId === 'settings') updateStorageMeter();
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) { sb.classList.remove('-translate-x-full'); bd.classList.remove('hidden'); }
+      else { sb.classList.add('-translate-x-full'); bd.classList.add('hidden'); }
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.theme === 'dark') html.classList.add('dark');
+      else html.classList.remove('dark');
+    }
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      savePrefs();
+      const active = document.querySelector('.tab-panel.active');
+      if (active) {
+        if (active.id === 'tab-overview') renderOverviewCharts();
+        if (active.id === 'tab-backtest' && lastBacktest) renderBacktestCharts(lastBacktest);
+        if (active.id === 'tab-compare') renderCompareCharts();
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function changeCurrency(cur) {
+      state.currency = cur;
+      savePrefs();
+      calcRisk();
+      if (lastBacktest) renderBacktestSummary(lastBacktest);
+      showToast(`Currency set to ${cur}`, 'info');
+    }
+
+    // ==================== CHART HELPERS ====================
+    function getChartTheme() {
+      const isDark = state.theme === 'dark';
+      return {
+        text: isDark ? '#94A3B8' : '#475569',
+        grid: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.15)',
+        tooltipBg: isDark ? '#0F172A' : '#FFFFFF',
+        tooltipText: isDark ? '#F8FAFC' : '#0F172A',
+        tooltipBorder: isDark ? '#334155' : '#E2E8F0'
+      };
+    }
+    function normalizeTo(curve, target) {
+      if (!curve || !curve.length) return [];
+      const start = curve[0];
+      if (!start) return [];
+      return curve.map(v => Number(((v / start) * target).toFixed(2)));
+    }
+
+    // ==================== OVERVIEW ====================
+    function renderOverview() {
+      const bots = state.bots;
+      document.getElementById('nav-bot-count').textContent = bots.length;
+      const s = state.stats;
+      document.getElementById('kpi-total-bots').textContent = s ? s.total_bots : (bots.length || '0');
+      document.getElementById('kpi-total-versions').textContent = s ? `${s.total_versions} archived version${s.total_versions === 1 ? '' : 's'}` : '—';
+      document.getElementById('kpi-active-bots').textContent = s ? s.active_bots : '—';
+      document.getElementById('kpi-testing-bots').textContent = s ? `${s.testing_bots} in testing` : '—';
+      document.getElementById('kpi-avg-wr').textContent = s ? `${(s.avg_win_rate || 0).toFixed(1)}%` : '—';
+      document.getElementById('kpi-best-pf').textContent = s ? (s.best_profit_factor || 0).toFixed(2) : '—';
+      document.getElementById('kpi-best-bot').textContent = s && s.best_bot ? `${s.best_bot.name} (${s.best_bot.version})` : (s ? 'No tested bots yet' : '—');
+
+      const actEl = document.getElementById('activity-log-list');
+      if (!state.activity.length) {
+        actEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">No recent activity yet — upload your first bot or run a backtest.</div>`;
+      } else {
+        actEl.innerHTML = state.activity.slice(0, 10).map(item => `
+          <div class="px-5 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-7 h-7 rounded-lg bg-subtle-light dark:bg-subtle-dark text-blue-500 flex items-center justify-center shrink-0">
+                <i data-lucide="${escapeHtml(item.icon || 'activity')}" class="w-3.5 h-3.5"></i>
+              </div>
+              <span class="text-xs sm:text-sm truncate">${escapeHtml(item.text)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-subtle-light dark:bg-subtle-dark text-slate-500 hidden sm:inline">${escapeHtml(item.tag)}</span>
+              <span class="text-[11px] text-slate-400 mono">${timeAgo(item.time)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+      renderOverviewCharts();
+    }
+
+    function renderOverviewCharts() {
+      if (typeof Chart === 'undefined') return;
+      const ct = getChartTheme();
+
+      // Equity preview: latest saved backtest per bot (top starred/updated 3 bots that HAVE runs)
+      const byBot = new Map();
+      for (const bt of state.backtests) if (bt.bot_id && !byBot.has(bt.bot_id)) byBot.set(bt.bot_id, bt);
+      const candidates = state.bots
+        .filter(b => byBot.has(b.id))
+        .sort((a, b) => (b.starred - a.starred) || (new Date(b.updatedAt || b.updated_at) - new Date(a.updatedAt || a.updated_at)))
+        .slice(0, 3);
+      const eqEl = document.querySelector('#overview-equity-chart');
+      const eqWrap = eqEl ? eqEl.parentElement : null;
+
+      if (overviewEquityChart) overviewEquityChart.destroy();
+      if (!candidates.length) {
+        if (eqWrap) {
+          eqWrap.innerHTML = `<div class="absolute inset-0 flex flex-col items-center justify-center text-center gap-3 px-6">
+            <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center"><i data-lucide="line-chart" class="w-6 h-6"></i></div>
+            <p class="text-sm font-medium">No saved backtests yet</p>
+            <p class="text-xs text-slate-500 max-w-sm">Run a simulation in the Backtest Lab — the latest curve per bot appears here, normalized to $10,000.</p>
+            <button onclick="switchTab('backtest')" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium">Open Backtest Lab</button>
+          </div>`;
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+      } else {
+        if (eqWrap) eqWrap.innerHTML = `<canvas id="overview-equity-chart"></canvas>`;
+        const labels = Array.from({ length: (byBot.get(candidates[0].id).equity || []).length }, (_, i) => `#${i}`);
+        overviewEquityChart = new Chart(document.getElementById('overview-equity-chart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: candidates.map((bot, idx) => {
+              const bt = byBot.get(bot.id);
+              return {
+                label: bot.name,
+                data: normalizeTo(bt.equity, 10000),
+                borderColor: CHART_COLORS[idx % CHART_COLORS.length],
+                backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] + '18',
+                borderWidth: 2, tension: 0.35, pointRadius: 0, pointHoverRadius: 4,
+                fill: idx === 0
+              };
+            })
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { labels: { color: ct.text, boxWidth: 12, font: { size: 11 } } },
+              tooltip: { backgroundColor: ct.tooltipBg, titleColor: ct.tooltipText, bodyColor: ct.tooltipText, borderColor: ct.tooltipBorder, borderWidth: 1 }
+            },
+            scales: {
+              x: { ticks: { color: ct.text, maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+              y: { ticks: { color: ct.text, font: { size: 10 }, callback: v => `$${(v / 1000).toFixed(1)}k` }, grid: { color: ct.grid } }
+            }
+          }
+        });
+      }
+
+      // Platform doughnut
+      const counts = state.stats ? (state.stats.platform_counts || {}) : {};
+      state.bots.forEach(b => { counts[b.platform] = (counts[b.platform] || 0) + 1; });
+      const pLabels = Object.keys(counts);
+      const pData = pLabels.map(k => counts[k]);
+      if (overviewPlatformChart) overviewPlatformChart.destroy();
+      const plCtx = document.getElementById('overview-platform-chart');
+      if (plCtx) {
+        overviewPlatformChart = new Chart(plCtx.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: pLabels.length ? pLabels : ['Empty vault'],
+            datasets: [{
+              data: pData.length ? pData : [1],
+              backgroundColor: pLabels.length ? pLabels.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]) : ['#334155'],
+              borderWidth: 0
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false } } }
+        });
+      }
+      const legEl = document.getElementById('overview-platform-legend');
+      if (legEl) {
+        legEl.innerHTML = pLabels.length ? pLabels.map((lbl, i) => `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-subtle-light dark:bg-subtle-dark">
+            <span class="flex items-center gap-2 truncate">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${CHART_COLORS[i % CHART_COLORS.length]}"></span>
+              <span class="truncate">${escapeHtml(lbl)}</span>
+            </span>
+            <span class="mono font-semibold">${counts[lbl]}</span>
+          </div>
+        `).join('') : `<div class="col-span-2 text-center text-xs text-slate-500 py-2">Upload bots to see the platform mix.</div>`;
+      }
+    }
+
+    // ==================== BOT VAULT ====================
+    function setVaultView(view) {
+      state.vaultView = view;
+      savePrefs();
+      const gridBtn = document.getElementById('view-grid-btn');
+      const tableBtn = document.getElementById('view-table-btn');
+      if (view === 'grid') {
+        gridBtn.className = 'p-2 bg-blue-600 text-white';
+        tableBtn.className = 'p-2 bg-subtle-light dark:bg-subtle-dark text-slate-500';
+      } else {
+        tableBtn.className = 'p-2 bg-blue-600 text-white';
+        gridBtn.className = 'p-2 bg-subtle-light dark:bg-subtle-dark text-slate-500';
+      }
+      renderVault();
+    }
+
+    function resetVaultFilters() {
+      document.getElementById('vault-search').value = '';
+      document.getElementById('filter-platform').value = 'all';
+      document.getElementById('filter-strategy').value = 'all';
+      document.getElementById('filter-status').value = 'all';
+      document.getElementById('vault-sort').value = 'updated';
+      renderVault();
+    }
+
+    function getFilteredBots() {
+      const q = (document.getElementById('vault-search')?.value || '').trim().toLowerCase();
+      const pf = document.getElementById('filter-platform')?.value || 'all';
+      const st = document.getElementById('filter-strategy')?.value || 'all';
+      const status = document.getElementById('filter-status')?.value || 'all';
+      const sort = document.getElementById('vault-sort')?.value || 'updated';
+
+      let list = state.bots.filter(b => {
+        if (pf !== 'all' && b.platform !== pf) return false;
+        if (st !== 'all' && b.strategy !== st) return false;
+        if (status !== 'all' && b.status !== status) return false;
+        if (q) {
+          const hay = `${b.name} ${b.filename} ${b.platform} ${b.strategy} ${(b.pairs || []).join(' ')} ${(b.tags || []).join(' ')} ${b.notes || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'name') return a.name.localeCompare(b.name);
+        if (sort === 'winrate') return (b.metrics?.winRate || 0) - (a.metrics?.winRate || 0);
+        if (sort === 'pf') return (b.metrics?.profitFactor || 0) - (a.metrics?.profitFactor || 0);
+        if (sort === 'starred') return (b.starred - a.starred) || (new Date(b.updatedAt || b.updated_at) - new Date(a.updatedAt || a.updated_at));
+        return new Date(b.updatedAt || b.updated_at) - new Date(a.updatedAt || a.updated_at);
+      });
+      return list;
+    }
+
+    function statusBadgeClass(status) {
+      if (status === 'Active') return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+      if (status === 'Testing') return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+      if (status === 'Draft') return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+      return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+    }
+    function platformBadgeClass(platform) {
+      const map = {
+        MT5: 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400',
+        MT4: 'bg-sky-500/10 text-sky-500 dark:text-sky-400',
+        Python: 'bg-amber-500/10 text-amber-500 dark:text-amber-400',
+        cTrader: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400',
+        PineScript: 'bg-pink-500/10 text-pink-500 dark:text-pink-400'
+      };
+      return map[platform] || 'bg-slate-500/10 text-slate-400';
+    }
+
+    function renderVault() {
+      const list = getFilteredBots();
+      document.getElementById('nav-bot-count').textContent = state.bots.length;
+      document.getElementById('vault-result-summary').textContent = state.offline
+        ? `Offline — showing ${list.length} cached bot${list.length === 1 ? '' : 's'} (read-only)`
+        : `Showing ${list.length} of ${state.bots.length} bot${state.bots.length === 1 ? '' : 's'}`;
+
+      const gridEl = document.getElementById('vault-grid-container');
+      const tableEl = document.getElementById('vault-table-container');
+
+      if (state.vaultView === 'grid') {
+        gridEl.classList.remove('hidden');
+        tableEl.classList.add('hidden');
+        if (!list.length) {
+          gridEl.innerHTML = state.bots.length
+            ? `<div class="col-span-full rounded-xl bg-panel-light dark:bg-panel-dark border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center"><i data-lucide="search-x" class="w-6 h-6"></i></div>
+                <p class="text-sm font-medium">No bots match your search</p>
+                <button onclick="resetVaultFilters()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium">Clear filters</button>
+              </div>`
+            : `<div class="col-span-full rounded-xl bg-panel-light dark:bg-panel-dark border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center"><i data-lucide="folder-open" class="w-6 h-6"></i></div>
+                <p class="text-sm font-medium">Your vault is empty</p>
+                <p class="text-xs text-slate-500">Upload your first EA, script or strategy file to get started.</p>
+                <button onclick="switchTab('upload')" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-medium">Upload a Bot</button>
+              </div>`;
+        } else {
+          gridEl.innerHTML = list.map(bot => `
+            <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 hover:border-blue-500/50 transition-all p-5 flex flex-col gap-4">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-sm font-semibold truncate">${escapeHtml(bot.name)}</h3>
+                    <span class="text-[10px] mono px-1.5 py-0.5 rounded bg-subtle-light dark:bg-subtle-dark text-slate-500 dark:text-slate-300">${escapeHtml(bot.version)}</span>
+                  </div>
+                  <div class="text-[11px] mono text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(bot.filename)} · ${formatBytes(bot.size)}</div>
+                </div>
+                <button onclick="toggleStar('${bot.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${bot.starred ? 'text-amber-400' : 'text-slate-400'}" title="Star bot">
+                  <i data-lucide="star" class="w-4 h-4" ${bot.starred ? 'fill="currentColor"' : ''}></i>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${platformBadgeClass(bot.platform)}">${escapeHtml(bot.platform)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-md bg-subtle-light dark:bg-subtle-dark text-slate-600 dark:text-slate-300">${escapeHtml(bot.strategy)}</span>
+                <span class="text-[11px] mono px-2 py-0.5 rounded-md bg-subtle-light dark:bg-subtle-dark text-slate-600 dark:text-slate-300">${escapeHtml(bot.timeframe)}</span>
+                <span class="text-[11px] border px-2 py-0.5 rounded-md ${statusBadgeClass(bot.status)}">${escapeHtml(bot.status)}</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center rounded-xl bg-subtle-light dark:bg-subtle-dark p-2.5">
+                <div>
+                  <div class="text-[10px] text-slate-500">Win Rate</div>
+                  <div class="text-xs font-semibold mono mt-0.5">${bot.metrics?.winRate ? bot.metrics.winRate.toFixed(1) + '%' : '—'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-500">Profit Factor</div>
+                  <div class="text-xs font-semibold mono mt-0.5 text-emerald-500">${bot.metrics?.profitFactor ? bot.metrics.profitFactor.toFixed(2) : '—'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-500">Max DD</div>
+                  <div class="text-xs font-semibold mono mt-0.5 text-red-500">${bot.metrics?.maxDrawdown ? bot.metrics.maxDrawdown.toFixed(1) + '%' : '—'}</div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 text-[11px] mono text-slate-500 dark:text-slate-400">
+                ${(bot.pairs || []).slice(0, 4).map(p => `<span class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">${escapeHtml(p)}</span>`).join('')}
+              </div>
+
+              <div class="mt-auto pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button onclick="downloadBot('${bot.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Download
+                  </button>
+                  <button onclick="openInspector('${bot.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium transition-colors">
+                    <i data-lucide="code-2" class="w-3.5 h-3.5"></i> Inspect
+                  </button>
+                  <button onclick="sendToBacktest('${bot.id}')" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors" title="Test in Backtest Lab">
+                    <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <button onclick="confirmDeleteBot('${bot.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors" title="Delete bot">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+      } else {
+        gridEl.classList.add('hidden');
+        tableEl.classList.remove('hidden');
+        tableEl.innerHTML = !list.length
+          ? `<div class="p-10 text-center text-sm text-slate-500">No bots to display. <button onclick="switchTab('upload')" class="text-blue-500 underline">Upload one</button></div>`
+          : `
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-subtle-light dark:bg-subtle-dark text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Bot Name</th>
+                <th class="px-4 py-3">Platform</th>
+                <th class="px-4 py-3">Strategy</th>
+                <th class="px-4 py-3">Pairs / TF</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">WR %</th>
+                <th class="px-4 py-3 text-right">PF</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800/80">
+              ${list.map(bot => `
+                <tr class="hover:bg-subtle-light/60 dark:hover:bg-subtle-dark/60 transition-colors">
+                  <td class="px-4 py-3">
+                    <div class="font-semibold text-sm flex items-center gap-1.5">
+                      <button onclick="toggleStar('${bot.id}')" class="${bot.starred ? 'text-amber-400' : 'text-slate-400'}"><i data-lucide="star" class="w-3.5 h-3.5" ${bot.starred ? 'fill="currentColor"' : ''}></i></button>
+                      ${escapeHtml(bot.name)} <span class="text-[10px] mono text-slate-400">${escapeHtml(bot.version)}</span>
+                    </div>
+                    <div class="text-[11px] mono text-slate-500">${escapeHtml(bot.filename)} · ${formatBytes(bot.size)}</div>
+                  </td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded ${platformBadgeClass(bot.platform)}">${escapeHtml(bot.platform)}</span></td>
+                  <td class="px-4 py-3">${escapeHtml(bot.strategy)}</td>
+                  <td class="px-4 py-3 mono">${escapeHtml((bot.pairs || []).join(', '))} <span class="text-slate-400">${escapeHtml(bot.timeframe)}</span></td>
+                  <td class="px-4 py-3"><span class="border px-2 py-0.5 rounded ${statusBadgeClass(bot.status)}">${escapeHtml(bot.status)}</span></td>
+                  <td class="px-4 py-3 text-right mono">${bot.metrics?.winRate ? bot.metrics.winRate.toFixed(1) + '%' : '—'}</td>
+                  <td class="px-4 py-3 text-right mono text-emerald-500">${bot.metrics?.profitFactor ? bot.metrics.profitFactor.toFixed(2) : '—'}</td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button onclick="downloadBot('${bot.id}')" class="px-2 py-1 rounded bg-blue-600 text-white mr-1">Download</button>
+                    <button onclick="openInspector('${bot.id}')" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 mr-1">Inspect</button>
+                    <button onclick="sendToBacktest('${bot.id}')" class="px-2 py-1 rounded border border-emerald-500/40 text-emerald-500 mr-1">Test</button>
+                    <button onclick="confirmDeleteBot('${bot.id}')" class="p-1 text-slate-400 hover:text-red-500 align-middle"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+      }
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    async function toggleStar(id) {
+      const bot = state.bots.find(b => b.id === id);
+      if (!bot) return;
+      try {
+        await api(`/v1/bots/${id}`, { method: 'PATCH', body: { starred: !bot.starred } });
+        bot.starred = !bot.starred;
+        renderVault();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function confirmDeleteBot(id) {
+      const bot = state.bots.find(b => b.id === id);
+      if (!bot) return;
+      openConfirmModal(
+        `Delete "${bot.name}"?`,
+        `This removes ${bot.filename} and its ${bot.version_count || 1} saved version(s) from your vault.`,
+        async () => {
+          try {
+            await api(`/v1/bots/${id}`, { method: 'DELETE' });
+            showToast(`Deleted ${bot.name}`, 'info');
+            await loadAll();
+          } catch (e) { showToast(e.message, 'error'); }
+        }
+      );
+    }
+
+    // Server-backed file download (needs the device header, so fetch → blob → save)
+    async function triggerServerDownload(path, filename) {
+      try {
+        const res = await fetch(`/api${path}`, { headers: { 'x-device-id': DEVICE } });
+        if (!res.ok) {
+          let msg = `download failed (HTTP ${res.status})`;
+          try { const j = await res.json(); msg = j.message || j.error || msg; } catch (e) {}
+          throw new Error(msg);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename || path.split('/').pop();
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function downloadBot(id) {
+      const bot = state.bots.find(b => b.id === id);
+      if (!bot) return;
+      triggerServerDownload(`/v1/bots/${id}/download`, bot.filename);
+    }
+
+    function sendToBacktest(id) {
+      switchTab('backtest');
+      const sel = document.getElementById('bt-bot');
+      if (sel) {
+        sel.value = id;
+        onBacktestBotChange();
+        runBacktest();
+      }
+    }
+
+    // ==================== UPLOAD STUDIO ====================
+    function setUploadMode(mode) {
+      uploadMode = mode;
+      const fBtn = document.getElementById('mode-file-btn');
+      const cBtn = document.getElementById('mode-code-btn');
+      const fBox = document.getElementById('upload-mode-file');
+      const cBox = document.getElementById('upload-mode-code');
+      if (mode === 'file') {
+        fBtn.className = 'px-2.5 py-1 bg-blue-600 text-white font-medium';
+        cBtn.className = 'px-2.5 py-1 bg-subtle-light dark:bg-subtle-dark text-slate-500 font-medium';
+        fBox.classList.remove('hidden');
+        cBox.classList.add('hidden');
+      } else {
+        cBtn.className = 'px-2.5 py-1 bg-blue-600 text-white font-medium';
+        fBtn.className = 'px-2.5 py-1 bg-subtle-light dark:bg-subtle-dark text-slate-500 font-medium';
+        cBox.classList.remove('hidden');
+        fBox.classList.add('hidden');
+      }
+    }
+
+    function detectPlatform(filename) {
+      const ext = filename.split('.').pop().toLowerCase();
+      if (ext === 'mq5' || ext === 'ex5') return 'MT5';
+      if (ext === 'mq4' || ext === 'ex4') return 'MT4';
+      if (ext === 'py') return 'Python';
+      if (ext === 'cs') return 'cTrader';
+      if (ext === 'pine') return 'PineScript';
+      return 'Other';
+    }
+
+    async function computeHash(textOrBuffer) {
+      try {
+        if (window.crypto && crypto.subtle) {
+          const buf = typeof textOrBuffer === 'string' ? new TextEncoder().encode(textOrBuffer) : textOrBuffer;
+          const digest = await crypto.subtle.digest('SHA-256', buf);
+          const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+          return `${hex.slice(0, 12)}...${hex.slice(-4)}`;
+        }
+      } catch (e) {}
+      return '—';
+    }
+
+    function handleBotFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (file) processUploadedFile(file);
+    }
+
+    function processUploadedFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const binaryExts = ['ex4', 'ex5', 'zip', 'dll', 'rar', '7z', 'bin'];
+      const isBinary = binaryExts.includes(ext);
+      const MAX_FILE = 2_600_000; // chars/bytes kept client-side (server cap is stricter than transport limit)
+      if (file.size > MAX_FILE) {
+        showToast(`File too large (${formatBytes(file.size)}) — vault limit is ~2.5 MB.`, 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        currentUploadFile = {
+          filename: file.name,
+          size: file.size,
+          mime: file.type || (isBinary ? 'application/octet-stream' : 'text/plain'),
+          isBinary,
+          content: reader.result,
+          hash: await computeHash(typeof reader.result === 'string' ? reader.result : new Uint8Array())
+        };
+        document.getElementById('sf-name').textContent = file.name;
+        document.getElementById('sf-meta').textContent = `${formatBytes(file.size)} · ${isBinary ? 'Binary (intact download)' : 'Text / Source code'}`;
+        document.getElementById('sf-hash').textContent = `SHA-256: ${currentUploadFile.hash}`;
+        document.getElementById('selected-file-card').classList.remove('hidden');
+        const plat = detectPlatform(file.name);
+        document.getElementById('up-platform').value = plat;
+        if (!document.getElementById('up-name').value.trim()) {
+          document.getElementById('up-name').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        }
+        showToast(`Loaded ${file.name}`, 'info');
+      };
+      if (isBinary) reader.readAsDataURL(file);
+      else reader.readAsText(file);
+    }
+
+    function clearSelectedUpload() {
+      currentUploadFile = null;
+      document.getElementById('bot-file-input').value = '';
+      document.getElementById('selected-file-card').classList.add('hidden');
+    }
+
+    function populateUploadTargetDropdown() {
+      const sel = document.getElementById('upload-target-bot');
+      if (!sel) return;
+      sel.innerHTML = `<option value="new">Save as New Bot</option>` +
+        state.bots.map(b => `<option value="${b.id}">Update: ${escapeHtml(b.name)} (${escapeHtml(b.version)})</option>`).join('');
+    }
+
+    function handleVersionTargetChange() {
+      const val = document.getElementById('upload-target-bot').value;
+      if (val === 'new') return;
+      const bot = state.bots.find(b => b.id === val);
+      if (!bot) return;
+      document.getElementById('up-name').value = bot.name;
+      document.getElementById('up-platform').value = bot.platform;
+      document.getElementById('up-strategy').value = bot.strategy;
+      document.getElementById('up-pairs').value = (bot.pairs || []).join(', ');
+      document.getElementById('up-timeframe').value = bot.timeframe;
+      document.getElementById('up-status').value = bot.status;
+      document.getElementById('up-risk').value = bot.risk;
+      document.getElementById('up-tags').value = (bot.tags || []).join(', ');
+      const m = bot.version.match(/v?(\d+)\.(\d+)\.(\d+)/);
+      if (m) document.getElementById('up-version').value = `v${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+    }
+
+    function resetUploadForm() {
+      document.getElementById('upload-form').reset();
+      document.getElementById('upload-target-bot').value = 'new';
+      document.getElementById('manual-filename').value = '';
+      document.getElementById('manual-code').value = '';
+      clearSelectedUpload();
+    }
+
+    async function submitBotUpload(e) {
+      e.preventDefault();
+      let payload = currentUploadFile;
+      if (uploadMode === 'code') {
+        const fname = document.getElementById('manual-filename').value.trim();
+        const code = document.getElementById('manual-code').value;
+        if (!fname || !code.trim()) {
+          showToast('Please enter both a filename and source code.', 'warning');
+          return;
+        }
+        payload = {
+          filename: fname,
+          size: new Blob([code]).size,
+          mime: 'text/plain',
+          isBinary: false,
+          content: code,
+          hash: await computeHash(code)
+        };
+      }
+      if (!payload) {
+        showToast('Please choose a bot file or switch to Paste Code.', 'warning');
+        return;
+      }
+
+      const name = document.getElementById('up-name').value.trim();
+      const version = document.getElementById('up-version').value.trim() || 'v1.0.0';
+      const platform = document.getElementById('up-platform').value;
+      const strategy = document.getElementById('up-strategy').value;
+      const pairs = document.getElementById('up-pairs').value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const timeframe = document.getElementById('up-timeframe').value;
+      const status = document.getElementById('up-status').value;
+      const risk = document.getElementById('up-risk').value;
+      const tags = document.getElementById('up-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const notes = document.getElementById('up-notes').value.trim();
+      const targetId = document.getElementById('upload-target-bot').value;
+
+      const btn = document.getElementById('upload-submit-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 spin"></i> Saving…`;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      try {
+        if (targetId !== 'new') {
+          await api(`/v1/bots/${targetId}/versions`, {
+            method: 'POST',
+            body: { version, filename: payload.filename, content: payload.content, size: payload.size, notes, mime: payload.mime },
+          });
+          showToast(`Updated ${name} to ${version}!`, 'success');
+        } else {
+          await api('/v1/bots', {
+            method: 'POST',
+            body: {
+              name, version, platform, strategy, pairs, timeframe, status, risk, tags, notes,
+              filename: payload.filename, content: payload.content, size: payload.size, mime: payload.mime,
+            },
+          });
+          showToast(`Saved "${name}" to your Bot Vault!`, 'success');
+        }
+        resetUploadForm();
+        await loadAll();
+        switchTab('vault');
+      } catch (err) {
+        showToast(err.message || 'Save failed', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> Save to Bot Vault`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    // Drag & Drop handlers
+    const dz = document.getElementById('drop-zone');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drop-active'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drop-active'); }));
+    dz.addEventListener('drop', e => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) processUploadedFile(f);
+    });
+
+    // ==================== BOT INSPECTOR ====================
+    async function openInspector(id) {
+      inspectedBotId = id;
+      const bot = state.bots.find(b => b.id === id);
+      if (!bot) return;
+      let detail = null;
+      try {
+        detail = await api(`/v1/bots/${id}`);
+      } catch (e) {
+        showToast(`Could not load details: ${e.message}`, 'error');
+        return;
+      }
+
+      document.getElementById('ins-title').textContent = detail.name;
+      document.getElementById('ins-version').textContent = detail.version;
+      document.getElementById('ins-subtitle').textContent = `${detail.filename} · ${formatBytes(detail.size)} · SHA-256 ${detail.hash || '—'}`;
+      document.getElementById('ins-download-btn').onclick = () => downloadBot(id);
+      document.getElementById('ins-test-btn').onclick = () => { closeInspector(); sendToBacktest(id); };
+
+      // Fetch the current file content for the code preview
+      let codeText = '// File preview unavailable';
+      try {
+        const res = await fetch(`/api/v1/bots/${id}/download`, { headers: { 'x-device-id': DEVICE } });
+        if (res.ok) {
+          if (detail.isBinary) {
+            codeText = `[Compiled binary file: ${detail.filename}]\nSize: ${formatBytes(detail.size)}\nSHA-256: ${detail.hash || 'N/A'}\n\nClick "Download" above to save the exact binary file back to your computer.`;
+          } else {
+            codeText = await res.text();
+          }
+        } else codeText = `Preview unavailable (HTTP ${res.status})`;
+      } catch (e) { codeText = 'Preview unavailable — backend unreachable'; }
+      document.getElementById('ins-code-preview').textContent = detail.isBinary
+        ? `[Compiled binary file: ${detail.filename}]\nSize: ${formatBytes(detail.size)}\nSHA-256: ${detail.hash || 'N/A'}\n\nClick "Download" above to save the exact binary file.`
+        : (codeText || '// Empty file');
+
+      document.getElementById('ins-edit-status').value = detail.status;
+      document.getElementById('ins-edit-risk').value = detail.risk;
+      document.getElementById('ins-edit-notes').value = detail.notes || '';
+      document.getElementById('ins-meta-grid').innerHTML = `
+        <div class="p-3 rounded-lg bg-subtle-light dark:bg-subtle-dark"><div class="text-slate-500">Platform</div><div class="font-semibold mt-0.5">${escapeHtml(detail.platform)}</div></div>
+        <div class="p-3 rounded-lg bg-subtle-light dark:bg-subtle-dark"><div class="text-slate-500">Strategy</div><div class="font-semibold mt-0.5">${escapeHtml(detail.strategy)}</div></div>
+        <div class="p-3 rounded-lg bg-subtle-light dark:bg-subtle-dark"><div class="text-slate-500">Timeframe</div><div class="font-semibold mono mt-0.5">${escapeHtml(detail.timeframe)}</div></div>
+        <div class="p-3 rounded-lg bg-subtle-light dark:bg-subtle-dark"><div class="text-slate-500">Pairs</div><div class="font-semibold mono mt-0.5 truncate">${escapeHtml((detail.pairs || []).join(', '))}</div></div>
+      `;
+
+      const vEl = document.getElementById('ins-panel-versions');
+      const versions = detail.versions || [];
+      vEl.innerHTML = versions.length ? versions.map((v, idx) => `
+        <div class="p-3.5 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-sm mono">${escapeHtml(v.version)}</span>
+              ${idx === 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500">Latest</span>` : ''}
+              <span class="text-[11px] text-slate-400 mono">${timeAgo(v.date)}</span>
+            </div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(v.filename)} · ${formatBytes(v.size)} — ${escapeHtml(v.notes || 'No notes')}</div>
+          </div>
+          <button onclick="triggerServerDownload('/v1/bots/${id}/versions/${v.id}/download', '${escapeHtml(v.filename)}')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Download
+          </button>
+        </div>
+      `).join('') : `<div class="p-6 text-center text-xs text-slate-500">No archived versions.</div>`;
+
+      const tEl = document.getElementById('ins-panel-tests');
+      const tests = detail.testHistory || [];
+      if (!tests.length) {
+        tEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">No saved test runs yet. Run a simulation in Backtest Lab — every run is saved to your vault history.</div>`;
+      } else {
+        tEl.innerHTML = tests.map(t => `
+          <div class="p-3.5 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs mono">
+            <div>
+              <span class="font-semibold">${escapeHtml(t.pair)} ${escapeHtml(t.tf)}</span>
+              <span class="text-slate-400 ml-2">${escapeHtml(t.source || 'Simulated')} · ${timeAgo(t.date)}</span>
+            </div>
+            <div class="flex gap-4">
+              <span class="${t.roi >= 0 ? 'text-emerald-500' : 'text-red-500'}">ROI ${t.roi.toFixed(1)}%</span>
+              <span>WR ${t.winRate.toFixed(1)}%</span>
+              <span>PF ${t.pf.toFixed(2)}</span>
+              <span class="text-red-500">DD ${t.dd.toFixed(1)}%</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      setInspectorTab('code');
+      const modal = document.getElementById('inspector-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function setInspectorTab(tab) {
+      document.querySelectorAll('.ins-tab').forEach(btn => {
+        const active = btn.dataset.insTab === tab;
+        btn.className = active
+          ? 'ins-tab py-3 border-b-2 border-blue-500 text-blue-500'
+          : 'ins-tab py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-300';
+      });
+      ['code', 'details', 'versions', 'tests'].forEach(p => {
+        document.getElementById(`ins-panel-${p}`).classList.toggle('hidden', p !== tab);
+      });
+    }
+
+    async function updateInspectedBotField(field, value) {
+      try {
+        await api(`/v1/bots/${inspectedBotId}`, { method: 'PATCH', body: { [field]: value } });
+        const bot = state.bots.find(b => b.id === inspectedBotId);
+        if (bot) bot[field] = value;
+        renderVault();
+        showToast(`Updated ${field}`, 'info');
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function copyInspectorCode() {
+      const text = document.getElementById('ins-code-preview').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Code copied to clipboard!', 'success')).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Code copied to clipboard!', 'success'); } catch (e) {}
+      ta.remove();
+    }
+    function closeInspector() {
+      const modal = document.getElementById('inspector-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==================== BACKTEST LAB ====================
+    function populateBacktestBotSelect() {
+      const sel = document.getElementById('bt-bot');
+      if (!sel) return;
+      const prev = sel.value;
+      if (!state.bots.length) {
+        sel.innerHTML = `<option value="">No bots in vault — custom test</option>`;
+        return;
+      }
+      sel.innerHTML = state.bots.map(b => `<option value="${b.id}">${escapeHtml(b.name)} (${escapeHtml(b.version)})</option>`).join('');
+      if (prev && state.bots.some(b => b.id === prev)) sel.value = prev;
+    }
+
+    function onBacktestBotChange() {
+      const bot = state.bots.find(b => b.id === document.getElementById('bt-bot').value);
+      if (!bot) return;
+      if (bot.pairs?.[0]) document.getElementById('bt-pair').value = bot.pairs[0];
+      if (bot.timeframe && [...document.getElementById('bt-tf').options].some(o => o.value === bot.timeframe)) document.getElementById('bt-tf').value = bot.timeframe;
+      if (bot.metrics?.winRate > 0) document.getElementById('bt-winrate').value = Math.round(bot.metrics.winRate);
+    }
+
+    async function runBacktest() {
+      const botSel = document.getElementById('bt-bot');
+      const btn = document.getElementById('bt-run-btn');
+      const body = {
+        pair: document.getElementById('bt-pair').value,
+        timeframe: document.getElementById('bt-tf').value,
+        start_balance: parseFloat(document.getElementById('bt-balance').value) || 10000,
+        risk_pct: parseFloat(document.getElementById('bt-risk').value) || 1.5,
+        win_rate: parseFloat(document.getElementById('bt-winrate').value) || 58,
+        rr: parseFloat(document.getElementById('bt-rr').value) || 1.8,
+        spread_pips: parseFloat(document.getElementById('bt-spread').value) || 0,
+        trades: parseInt(document.getElementById('bt-trades').value, 10) || 120,
+        runs: parseInt(document.getElementById('bt-runs').value, 10) || 1,
+        save: true,
+      };
+      const seedVal = document.getElementById('bt-seed').value;
+      if (seedVal !== '' && seedVal !== null) body.seed = parseInt(seedVal, 10);
+      if (botSel.value && state.bots.some(b => b.id === botSel.value)) body.bot_id = botSel.value;
+
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 spin"></i> Running…`;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      try {
+        const res = await api('/v1/backtest', { method: 'POST', body });
+        lastBacktest = { ...res, pair: res.params.pair, tf: res.params.timeframe, startBal: res.params.start_balance, dd: res.metrics.maxDrawdown };
+        renderBacktestSummary(lastBacktest);
+        renderBacktestCharts(lastBacktest);
+        renderTradeLedger();
+        showToast(`${res.source === 'CSV' ? 'Imported' : 'Simulated'} ${res.metrics.trades} trades for ${res.params.pair}`, 'success');
+      } catch (e) {
+        showToast(e.message || 'Backtest failed', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Run Simulation`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    async function importTradeCSV(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const text = await file.text().catch(() => '');
+      if (!text) { showToast('Could not read the CSV file.', 'error'); return; }
+      const btn = document.getElementById('bt-run-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 spin"></i> Importing…`;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      try {
+        const res = await api('/v1/backtests/import', {
+          method: 'POST',
+          body: {
+            csv: text, filename: file.name,
+            start_balance: parseFloat(document.getElementById('bt-balance').value) || 10000,
+            pair: document.getElementById('bt-pair').value,
+            timeframe: document.getElementById('bt-tf').value,
+            bot_id: document.getElementById('bt-bot').value || undefined,
+            save: true,
+          },
+        });
+        lastBacktest = { ...res, pair: res.params.pair, tf: res.params.timeframe, startBal: res.params.start_balance, dd: res.metrics.maxDrawdown };
+        renderBacktestSummary(lastBacktest);
+        renderBacktestCharts(lastBacktest);
+        renderTradeLedger();
+        showToast(`Imported ${res.metrics.trades} real trades from ${file.name}!`, 'success');
+      } catch (e) {
+        showToast(e.message || 'CSV import failed', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Run Simulation`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        document.getElementById('csv-trade-import').value = '';
+      }
+    }
+
+    function renderBacktestSummary(bt) {
+      const pEl = document.getElementById('bt-kpi-profit');
+      pEl.textContent = formatCurrency(bt.metrics.netProfit);
+      pEl.className = `text-base font-bold mono mt-0.5 ${bt.metrics.netProfit >= 0 ? 'text-emerald-500' : 'text-red-500'}`;
+
+      const rEl = document.getElementById('bt-kpi-roi');
+      rEl.textContent = `${bt.metrics.roi >= 0 ? '+' : ''}${bt.metrics.roi.toFixed(1)}%`;
+      rEl.className = `text-base font-bold mono mt-0.5 ${bt.metrics.roi >= 0 ? 'text-emerald-500' : 'text-red-500'}`;
+
+      document.getElementById('bt-kpi-wr').textContent = `${bt.metrics.winRate.toFixed(1)}%`;
+      document.getElementById('bt-kpi-pf').textContent = bt.metrics.profitFactor.toFixed(2);
+      document.getElementById('bt-kpi-dd').textContent = `${bt.metrics.maxDrawdown.toFixed(1)}%`;
+      document.getElementById('bt-kpi-sharpe').textContent = bt.metrics.sharpe ? bt.metrics.sharpe.toFixed(2) : '—';
+      document.getElementById('bt-source-badge').textContent = bt.source || '—';
+
+      const mc = bt.monte_carlo;
+      const strip = document.getElementById('bt-mc-strip');
+      if (mc && mc.runs > 1) {
+        strip.classList.remove('hidden');
+        strip.classList.add('grid');
+        strip.innerHTML = `
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+            <div class="text-[11px] text-slate-500">Monte Carlo Runs</div>
+            <div class="text-base font-bold mono mt-0.5">${mc.runs}</div>
+          </div>
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+            <div class="text-[11px] text-slate-500">Median Final (P50)</div>
+            <div class="text-base font-bold mono mt-0.5 ${mc.finals.p50 >= bt.params.start_balance ? 'text-emerald-500' : 'text-red-500'}">${formatCurrency(mc.finals.p50)}</div>
+          </div>
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+            <div class="text-[11px] text-slate-500">Range (P5 → P95)</div>
+            <div class="text-base font-bold mono mt-0.5 text-slate-500">${formatCurrency(mc.finals.p5)} → ${formatCurrency(mc.finals.p95)}</div>
+          </div>
+          <div class="rounded-xl bg-panel-light dark:bg-panel-dark border border-slate-200 dark:border-slate-800 p-3">
+            <div class="text-[11px] text-slate-500">Profitable Runs</div>
+            <div class="text-base font-bold mono mt-0.5 ${mc.profitable_runs > mc.runs / 2 ? 'text-emerald-500' : 'text-amber-500'}">${Math.round((mc.profitable_runs / mc.runs) * 100)}%</div>
+          </div>`;
+      } else {
+        strip.classList.add('hidden');
+        strip.classList.remove('grid');
+      }
+    }
+
+    function renderBacktestCharts(bt) {
+      if (typeof Chart === 'undefined') return;
+      const ct = getChartTheme();
+      const labels = bt.equity.map((_, i) => i === 0 ? 'Start' : `#${i}`);
+      const mc = bt.monte_carlo;
+
+      if (btEquityChart) btEquityChart.destroy();
+      const datasets = [{
+        label: 'Equity',
+        data: bt.equity,
+        borderColor: bt.metrics.netProfit >= 0 ? '#10B981' : '#EF4444',
+        backgroundColor: bt.metrics.netProfit >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
+        fill: true, borderWidth: 2, tension: 0.2, pointRadius: 0,
+      }];
+      if (mc && mc.runs > 1) {
+        datasets.push({ label: 'P95', data: mc.bands.p95, borderColor: '#A855F7', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false });
+        datasets.push({ label: 'Median', data: mc.bands.p50, borderColor: '#3B82F6', borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false });
+        datasets.push({ label: 'P5', data: mc.bands.p5, borderColor: '#F59E0B', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false });
+      }
+      btEquityChart = new Chart(document.getElementById('bt-equity-chart').getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: ct.text, boxWidth: 12, font: { size: 10 } } },
+            tooltip: { backgroundColor: ct.tooltipBg, titleColor: ct.tooltipText, bodyColor: ct.tooltipText },
+          },
+          scales: {
+            x: { ticks: { color: ct.text, maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: ct.text, font: { size: 10 } }, grid: { color: ct.grid } },
+          },
+        },
+      });
+
+      if (btDrawdownChart) btDrawdownChart.destroy();
+      btDrawdownChart = new Chart(document.getElementById('bt-drawdown-chart').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Drawdown %',
+            data: bt.drawdowns,
+            borderColor: '#EF4444',
+            backgroundColor: 'rgba(239,68,68,0.16)',
+            fill: true, borderWidth: 1.5, tension: 0.2, pointRadius: 0,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: ct.text, maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: ct.text, font: { size: 10 }, callback: v => `${v}%` }, grid: { color: ct.grid } },
+          },
+        },
+      });
+    }
+
+    function renderTradeLedger() {
+      const body = document.getElementById('bt-ledger-body');
+      if (!lastBacktest) { body.innerHTML = ''; return; }
+      const filter = document.getElementById('bt-ledger-filter').value;
+      const rows = (lastBacktest.trades || []).filter(t => filter === 'win' ? t.pl >= 0 : filter === 'loss' ? t.pl < 0 : true);
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">No trades to show — run a simulation above.</td></tr>`;
+        return;
+      }
+      body.innerHTML = rows.slice(0, 150).map(t => `
+        <tr class="hover:bg-subtle-light/50 dark:hover:bg-subtle-dark/50">
+          <td class="px-4 py-2 text-slate-400">${t.num}</td>
+          <td class="px-4 py-2">${escapeHtml(t.date)}</td>
+          <td class="px-4 py-2"><span class="px-1.5 py-0.5 rounded text-[10px] ${t.type === 'BUY' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'}">${escapeHtml(t.type)}</span></td>
+          <td class="px-4 py-2">${escapeHtml(t.pair)}</td>
+          <td class="px-4 py-2 text-right">${(t.lots || 0).toFixed(2)}</td>
+          <td class="px-4 py-2 text-right ${t.pips >= 0 ? 'text-emerald-500' : 'text-red-500'}">${t.pips >= 0 ? '+' : ''}${t.pips}</td>
+          <td class="px-4 py-2 text-right font-semibold ${t.pl >= 0 ? 'text-emerald-500' : 'text-red-500'}">${formatCurrency(t.pl)}</td>
+          <td class="px-4 py-2 text-right">${formatCurrency(t.balance)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveBacktestToBot() {
+      if (!lastBacktest || !lastBacktest.bot_id) {
+        showToast('Select a bot and run a test first.', 'warning');
+        return;
+      }
+      try {
+        await api(`/v1/bots/${lastBacktest.bot_id}`, {
+          method: 'PATCH',
+          body: {
+            metrics: {
+              winRate: lastBacktest.metrics.winRate,
+              profitFactor: lastBacktest.metrics.profitFactor,
+              maxDrawdown: lastBacktest.metrics.maxDrawdown,
+              netReturn: lastBacktest.metrics.roi,
+              trades: lastBacktest.metrics.trades,
+            },
+          },
+        });
+        showToast(`Saved results to ${lastBacktest.bot_name || 'bot'}!`, 'success');
+        await loadAll();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function exportBacktestCSV() {
+      if (!lastBacktest) { showToast('Run a backtest first.', 'warning'); return; }
+      const header = 'Trade#,Date,Type,Pair,Lots,Pips,PL,Balance\n';
+      const rows = (lastBacktest.trades || []).map(t => `${t.num},${t.date},${t.type},${t.pair},${t.lots},${t.pips},${t.pl},${t.balance}`).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pipvault_backtest_${(lastBacktest.pair || '').replace('/', '')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Exported backtest CSV!', 'success');
+    }
+
+    // ==================== COMPARE BOTS ====================
+    async function renderCompare() {
+      const selEl = document.getElementById('compare-selector');
+      state.compareIds = state.compareIds.filter(id => state.bots.some(b => b.id === id));
+      if (state.compareIds.length > 4) state.compareIds = state.compareIds.slice(0, 4);
+      savePrefs();
+
+      selEl.innerHTML = state.bots.length
+        ? state.bots.map(b => {
+            const active = state.compareIds.includes(b.id);
+            return `<button onclick="toggleCompareBot('${b.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-subtle-light dark:bg-subtle-dark border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-500'}">
+              ${active ? '✓ ' : ''}${escapeHtml(b.name)}
+            </button>`;
+          }).join('')
+        : `<div class="text-xs text-slate-500">Upload bots to your vault first — then compare their saved backtests here.</div>`;
+
+      const selected = state.compareIds.map(id => state.bots.find(b => b.id === id)).filter(Boolean);
+      const tbl = document.getElementById('compare-table');
+      if (!selected.length) {
+        tbl.innerHTML = `<tr><td class="p-6 text-center text-xs text-slate-500">Select bots above to compare.</td></tr>`;
+        renderCompareCharts();
+        return;
+      }
+
+      const bestPF = Math.max(...selected.map(b => b.metrics?.profitFactor || 0));
+      const bestWR = Math.max(...selected.map(b => b.metrics?.winRate || 0));
+      const lowDD = Math.min(...selected.map(b => b.metrics?.maxDrawdown || 999));
+
+      tbl.innerHTML = `
+        <thead class="bg-subtle-light dark:bg-subtle-dark text-xs text-slate-500 uppercase">
+          <tr>
+            <th class="px-4 py-3">Metric</th>
+            ${selected.map(b => `<th class="px-4 py-3">${escapeHtml(b.name)} <span class="mono text-[10px] text-slate-400">${escapeHtml(b.version)}</span></th>`).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800 mono text-xs">
+          <tr><td class="px-4 py-3 font-sans font-medium">Platform</td>${selected.map(b => `<td class="px-4 py-3">${escapeHtml(b.platform)}</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Strategy</td>${selected.map(b => `<td class="px-4 py-3 font-sans">${escapeHtml(b.strategy)}</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Win Rate %</td>${selected.map(b => `<td class="px-4 py-3 ${b.metrics?.winRate === bestWR && bestWR > 0 ? 'text-emerald-500 font-bold' : ''}">${(b.metrics?.winRate || 0).toFixed(1)}%</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Profit Factor</td>${selected.map(b => `<td class="px-4 py-3 ${b.metrics?.profitFactor === bestPF && bestPF > 0 ? 'text-emerald-500 font-bold' : ''}">${(b.metrics?.profitFactor || 0).toFixed(2)}</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Max Drawdown %</td>${selected.map(b => `<td class="px-4 py-3 ${b.metrics?.maxDrawdown === lowDD && lowDD < 999 ? 'text-emerald-500 font-bold' : 'text-red-500'}">${(b.metrics?.maxDrawdown || 0).toFixed(1)}%</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Net Return %</td>${selected.map(b => `<td class="px-4 py-3">${(b.metrics?.netReturn || 0).toFixed(1)}%</td>`).join('')}</tr>
+          <tr><td class="px-4 py-3 font-sans font-medium">Risk Profile</td>${selected.map(b => `<td class="px-4 py-3 font-sans">${escapeHtml(b.risk)}</td>`).join('')}</tr>
+        </tbody>
+      `;
+      renderCompareCharts();
+    }
+
+    function toggleCompareBot(id) {
+      if (state.compareIds.includes(id)) {
+        state.compareIds = state.compareIds.filter(x => x !== id);
+      } else {
+        if (state.compareIds.length >= 4) { showToast('Compare up to 4 bots at a time.', 'warning'); return; }
+        state.compareIds.push(id);
+      }
+      savePrefs();
+      renderCompare();
+    }
+
+    async function renderCompareCharts() {
+      if (typeof Chart === 'undefined') return;
+      const ct = getChartTheme();
+      const selected = state.compareIds.map(id => state.bots.find(b => b.id === id)).filter(Boolean);
+
+      // Latest saved backtest per selected bot (server truth)
+      let curves = [];
+      let curveMeta = [];
+      if (selected.length) {
+        try {
+          const res = await api('/v1/backtests/latest', { params: { bots: state.compareIds.join(',') } });
+          curves = res.items || [];
+          curveMeta = selected.map(b => ({ bot: b, run: curves.find(r => r.bot_id === b.id) || null }));
+        } catch (e) {
+          curveMeta = selected.map(b => ({ bot: b, run: null }));
+        }
+      }
+
+      const maxLen = Math.max(0, ...curveMeta.map(m => m.run ? (m.run.equity || []).length : 0));
+      const labels = Array.from({ length: maxLen }, (_, i) => `#${i}`);
+
+      if (compareEquityChart) compareEquityChart.destroy();
+      const withCurves = curveMeta.filter(m => m.run && m.run.equity && m.run.equity.length);
+      if (!withCurves.length) {
+        // honest empty state drawn as a flat canvas message
+        const eqCanvas = document.getElementById('compare-equity-chart');
+        compareEquityChart = new Chart(eqCanvas.getContext('2d'), {
+          type: 'scatter',
+          data: { datasets: [] },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { enabled: false },
+              title: { display: true, text: selected.length ? 'No saved backtests for the selected bots yet — run tests in the Backtest Lab' : 'Select bots to build the comparison', color: ct.text, font: { size: 12 } },
+            },
+          },
+        });
+      } else {
+        compareEquityChart = new Chart(document.getElementById('compare-equity-chart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: withCurves.map((m, i) => ({
+              label: m.bot.name,
+              data: normalizeTo(m.run.equity, 10000),
+              borderColor: CHART_COLORS[i % CHART_COLORS.length],
+              borderWidth: 2, tension: 0.3, pointRadius: 0,
+            })),
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: ct.text, font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: ct.text, maxTicksLimit: 8 }, grid: { display: false } },
+              y: { ticks: { color: ct.text }, grid: { color: ct.grid } },
+            },
+          },
+        });
+      }
+
+      if (compareBarChart) compareBarChart.destroy();
+      compareBarChart = new Chart(document.getElementById('compare-bar-chart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: selected.map(b => b.name),
+          datasets: [
+            { label: 'Win Rate %', data: selected.map(b => b.metrics?.winRate || 0), backgroundColor: '#10B981', borderRadius: 6 },
+            { label: 'Max Drawdown %', data: selected.map(b => b.metrics?.maxDrawdown || 0), backgroundColor: '#EF4444', borderRadius: 6 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: ct.text, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: ct.text, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: ct.text, callback: v => `${v}%` }, grid: { color: ct.grid } },
+          },
+        },
+      });
+    }
+
+    // ==================== PRESETS & RISK CALCULATOR ====================
+    function calcRisk() {
+      const bal = Math.max(0, parseFloat(document.getElementById('rc-balance').value) || 0);
+      const pct = Math.max(0, parseFloat(document.getElementById('rc-risk-pct').value) || 0);
+      const sl = Math.max(0.1, parseFloat(document.getElementById('rc-sl').value) || 25);
+      const pipVal = Math.max(0.01, parseFloat(document.getElementById('rc-pip-val').value) || 10);
+
+      const riskAmt = bal * (pct / 100);
+      const lots = riskAmt / (sl * pipVal);
+      const units = Math.round(lots * 100000);
+
+      document.getElementById('rc-out-lots').textContent = lots.toFixed(2);
+      document.getElementById('rc-out-risk').textContent = formatCurrency(riskAmt);
+      document.getElementById('rc-out-units').textContent = units.toLocaleString();
+
+      const ratios = [1.5, 2, 3, 5];
+      document.getElementById('rc-rr-table').innerHTML = ratios.map(r => `
+        <tr>
+          <td class="px-3 py-2 font-medium">1 : ${r}</td>
+          <td class="px-3 py-2 text-right">${(sl * r).toFixed(1)}</td>
+          <td class="px-3 py-2 text-right text-emerald-500">+${formatCurrency(riskAmt * r)}</td>
+          <td class="px-3 py-2 text-right">${formatCurrency(bal + riskAmt * r)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function populatePresetBotSelect() {
+      const sel = document.getElementById('pr-bot');
+      if (!sel) return;
+      sel.innerHTML = `<option value="">General Preset</option>` +
+        state.bots.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('');
+    }
+
+    async function addPreset(e) {
+      e.preventDefault();
+      const name = document.getElementById('pr-name').value.trim();
+      const botId = document.getElementById('pr-bot').value;
+      const content = document.getElementById('pr-content').value.trim();
+      if (!name || !content) return;
+      try {
+        await api('/v1/presets', { method: 'POST', body: { name, content, bot_id: botId || undefined } });
+        document.getElementById('pr-name').value = '';
+        document.getElementById('pr-content').value = '';
+        showToast(`Saved preset "${name}"`, 'success');
+        await loadPresets();
+      } catch (err) { showToast(err.message || 'Save failed', 'error'); }
+    }
+
+    async function loadPresets() {
+      try {
+        const res = await api('/v1/presets');
+        state.presets = res.items || [];
+      } catch (e) { state.presets = []; }
+      renderPresets();
+      updateStorageMeter();
+    }
+
+    function renderPresets() {
+      const el = document.getElementById('presets-list');
+      if (!el) return;
+      if (!state.presets.length) {
+        el.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">No .set presets saved yet — store your broker-specific inputs above.</div>`;
+        return;
+      }
+      el.innerHTML = state.presets.map(p => `
+        <div class="p-3 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(p.bot_name)} · ${timeAgo(p.created_at)}</div>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button onclick="downloadPreset('${p.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-medium">.set</button>
+            <button onclick="deletePreset('${p.id}')" class="p-1 text-slate-400 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </div>
+        </div>
+      `).join('');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function presetById(id) { return state.presets.find(x => x.id === id); }
+
+    function downloadPreset(id) {
+      const p = presetById(id);
+      if (!p) return;
+      const blob = new Blob([p.content || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = p.name.replace(/[^a-z0-9_-]+/gi, '_') + '.set';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Downloaded ${a.download}`, 'success');
+    }
+
+    async function deletePreset(id) {
+      const p = presetById(id);
+      if (!p) return;
+      try {
+        await api(`/v1/presets/${id}`, { method: 'DELETE' });
+        state.presets = state.presets.filter(x => x.id !== id);
+        renderPresets();
+        showToast(`Deleted "${p.name}"`, 'info');
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    // ==================== BACKUP, RESTORE & VAULT STATUS ====================
+    async function exportVaultBackup() {
+      try {
+        showToast('Building full backup…', 'info');
+        const data = await api('/v1/export');
+        const stamp = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pipvault_backup_${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Backup downloaded (${data.bots.length} bots)!`, 'success');
+      } catch (e) {
+        showToast(e.message || 'Backup failed', 'error');
+      }
+    }
+
+    async function importVaultBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const backup = JSON.parse(text);
+        if (!Array.isArray(backup.bots)) throw new Error('Invalid backup format');
+        const res = await api('/v1/restore', { method: 'POST', body: { backup } });
+        showToast(`Restored ${res.bots_restored} bots from backup!`, 'success');
+        await loadAll();
+        switchTab('overview');
+      } catch (e) {
+        showToast(e.message === 'Unexpected token' in e ? 'Invalid PipVault backup file.' : (e.message || 'Restore failed'), 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function resetVaultCompletely() {
+      try {
+        await api('/v1/vault', { method: 'DELETE' });
+        showToast('Vault cleared.', 'info');
+        await loadAll();
+        switchTab('vault');
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function updateStorageMeter() {
+      const s = state.stats;
+      const bots = state.bots.length;
+      const bytes = s ? s.storage_bytes : state.bots.reduce((sum, b) => sum + (b.size || 0), 0);
+      const presets = state.presets.length;
+      const tests = s ? s.saved_backtests : 0;
+      document.getElementById('sidebar-storage-text').textContent = state.offline ? 'offline' : `${formatBytes(bytes)}`;
+      const cap = 50 * 1024 * 1024; // soft display cap
+      document.getElementById('sidebar-storage-bar').style.width = `${Math.min(100, Math.max(2, (bytes / cap) * 100))}%`;
+      const stCount = document.getElementById('st-bot-count');
+      if (stCount) {
+        stCount.textContent = bots;
+        document.getElementById('st-preset-count').textContent = presets;
+        document.getElementById('st-vault-size').textContent = formatBytes(bytes);
+        document.getElementById('st-test-count').textContent = tests;
+      }
+      const devEl = document.getElementById('setting-device');
+      if (devEl && !devEl.textContent) devEl.textContent = DEVICE.slice(0, 13) + '…';
+    }
+
+    // ==================== INIT ====================
+    function init() {
+      loadPrefs();
+      applyTheme();
+      document.getElementById('setting-currency').value = state.currency;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      switchTab('overview');
+      calcRisk();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      // set initial view button state
+      setVaultView(state.vaultView);
+      loadAll().then(() => loadPresets());
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

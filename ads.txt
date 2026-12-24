@@ -1,0 +1,4 @@
+# ads.txt — PipVault Studio
+# When the AdSense account is approved, replace the placeholder line below with
+# the real publisher ID from the AdSense dashboard (Sites -> ads.txt):
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

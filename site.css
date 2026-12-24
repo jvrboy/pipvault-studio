@@ -1,0 +1,36 @@
+/* shared site pages — about / contact / privacy */
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1c2321;background:#fbfbf9}
+a{color:var(--accent,#333);text-decoration-thickness:1px;text-underline-offset:3px}
+.site-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(16px,5vw,40px);background:rgba(251,251,249,.92);backdrop-filter:saturate(1.2);border-bottom:1px solid #e6e6df}
+.wordmark{font-weight:800;font-size:18px;letter-spacing:-.02em;color:#14181a;text-decoration:none}
+.wordmark:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent,#333);margin-right:9px;transform:rotate(-12deg)}
+.site-head nav{display:flex;gap:18px}
+.site-head nav a{color:#3a423f;text-decoration:none;font-weight:600;font-size:14px}
+.site-head nav a:hover{color:var(--accent,#333)}
+main{max-width:760px;margin:0 auto;padding:clamp(28px,6vw,56px) clamp(16px,5vw,32px) 64px}
+h1{font-size:clamp(30px,5vw,40px);line-height:1.12;letter-spacing:-.025em;margin:0 0 12px}
+h2{font-size:20px;letter-spacing:-.01em;margin:34px 0 10px}
+p{margin:0 0 14px}
+.lede{font-size:18px;color:#4b544f}
+article{border-bottom:1px solid #e6e6df;padding-bottom:8px}
+ul{margin:0 0 14px;padding-left:20px}
+li{margin:6px 0}
+.features li::marker{color:var(--accent,#333)}
+.contact-form{display:flex;flex-direction:column;gap:14px;margin:18px 0 8px}
+.contact-form label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+.contact-form .row{display:flex;gap:14px;flex-wrap:wrap}
+.contact-form .row label{flex:1 1 200px}
+.contact-form input,.contact-form textarea{font:inherit;padding:10px 12px;border:1px solid #d2d2c8;border-radius:8px;background:#fff;color:#1c2321}
+.contact-form input:focus,.contact-form textarea:focus{outline:2px solid var(--accent,#333);outline-offset:-1px;border-color:transparent}
+.contact-form button{align-self:flex-start;background:var(--accent,#333);border:0;color:#fff;font-weight:700;font-size:15px;padding:12px 22px;border-radius:8px;cursor:pointer}
+.contact-form button:disabled{opacity:.6;cursor:wait}
+.hp{position:absolute;left:-4000px;top:-4000px}
+.form-status{min-height:22px;font-weight:600;margin:0}
+.form-status.ok{color:#137a3d}
+.form-status.err{color:#b3261e}
+.site-foot{border-top:1px solid #e6e6df;padding:22px clamp(16px,5vw,40px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;font-size:13.5px;color:#5a625d}
+.site-foot nav{display:flex;gap:16px;flex-wrap:wrap}
+.site-foot a{color:#3a423f}
+.stamp{color:#6b736e;font-size:14px}
+@media(max-width:560px){.site-head nav{gap:12px}}

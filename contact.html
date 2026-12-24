@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — PipVault Studio</title>
+<meta name="description" content="Get in touch with the PipVault Studio team: questions, feedback, bug reports and partnerships.">
+<link rel="canonical" href="https://pipvault.vercel.app">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="/site.css">
+<style>:root{--accent:#2563eb}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="wordmark" href="/">PipVault Studio</a>
+  <nav aria-label="Site pages">
+    <a href="/about.html">About</a>
+    <a href="/contact.html">Contact</a>
+    <a href="/privacy.html">Privacy</a>
+  </nav>
+</header>
+<main>
+
+<article>
+<h1>Contact us</h1>
+<p class="lede">Questions, feedback, bug reports or partnership ideas — we read everything.</p>
+<h2>Send a message</h2>
+<form id="contactForm" class="contact-form" method="post" action="/api/contact" novalidate>
+  <div class="row">
+    <label>Name<input type="text" name="name" autocomplete="name" required maxlength="120" placeholder="Your name"></label>
+    <label>Email<input type="email" name="email" autocomplete="email" required maxlength="200" placeholder="you@example.com"></label>
+  </div>
+  <label>Subject<input type="text" name="subject" maxlength="200" placeholder="What’s this about? (optional)"></label>
+  <label>Message<textarea name="message" rows="7" required minlength="10" maxlength="4000" placeholder="Tell us what’s on your mind (at least 10 characters)."></textarea></label>
+  <input type="text" name="company" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+  <button type="submit">Send message</button>
+  <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+</form>
+<h2>Direct email</h2>
+<p>You can also write to <a href="mailto:justinsimpsad@gmail.com">justinsimpsad@gmail.com</a> — a human answers.</p>
+<h2>What happens next</h2>
+<p>Messages land in our shared support inbox with the app name attached. We aim to reply within two business days; bug reports usually sooner.</p>
+</article>
+<script src="/contact-form.js" defer></script>
+</main>
+<footer class="site-foot">
+  <p>© 2026 PipVault Studio. All rights reserved.</p>
+  <nav aria-label="Site pages">
+    <a href="/">Home</a>
+    <a href="/about.html">About us</a>
+    <a href="/contact.html">Contact</a>
+    <a href="/privacy.html">Privacy policy</a>
+  </nav>
+</footer>
+</body>
+</html>
