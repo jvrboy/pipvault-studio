@@ -532,3 +532,18 @@ test('admin devices endpoint: enumerates vaults; non-admin rejected', async () =
   assert.equal(r.json.count, 1);
   assert.equal(r.json.devices[0].bots, 2);
 });
+
+test('admin can run an ad-hoc backtest without a device (computed, not persisted)', async () => {
+  const pool = makeFakePool();
+  let inserts = 0;
+  pool.next = (i, { sql }) => {
+    if (/INSERT INTO pipv_backtests/.test(sql)) { inserts++; return { rows: [{}] }; }
+    return { rows: [] };
+  };
+  usePool(pool);
+  const { res, json: data } = await call('POST', '/v1/backtest', { headers: ADMIN, body: { pair: 'EUR/USD', trades: 30, seed: 5 } });
+  assert.equal(res.status, 200);
+  assert.equal(data.saved, null);
+  assert.equal(data.metrics.trades, 30);
+  assert.equal(inserts, 0);
+});

@@ -611,20 +611,24 @@ const ROUTES = [
   // ---- backtests
   { method: 'POST', pattern: /^\/v1\/backtest$/, handler: async (ctx) => {
     assertDeviceOrAdmin(ctx);
-    const d = deviceOf(ctx);
+    const isAdmin = adminOk(ctx);
+    // ad-hoc run: admin with no ?device= → compute but do not persist
+    const d = isAdmin ? deviceOf(ctx, { required: false }) : deviceOf(ctx);
     const b = ctx.body || {};
     const p = normalizeBacktestParams(b);
     let botId = null, botName = 'Custom';
     if (b.bot_id) {
       if (!UUID_RE.test(String(b.bot_id))) throw httpError(400, 'invalid_bot_id', 'bot_id must be a uuid');
-      const [bot] = await q('SELECT id, name, version FROM pipv_bots WHERE id = $1 AND device_id = $2 LIMIT 1', [b.bot_id, d]);
+      const [bot] = isAdmin
+        ? await q('SELECT id, name, version FROM pipv_bots WHERE id = $1 LIMIT 1', [b.bot_id])
+        : await q('SELECT id, name, version FROM pipv_bots WHERE id = $1 AND device_id = $2 LIMIT 1', [b.bot_id, d]);
       if (!bot) throw httpError(404, 'bot_not_found', 'no bot with that id in this vault');
       botId = bot.id; botName = `${bot.name}`;
     }
     const result = monteCarlo(p);
     const attach = b.attach_to_bot === true && botId;
     let saved = null;
-    if (b.save !== false) {
+    if (b.save !== false && d) {
       const [row] = await x(
         `INSERT INTO pipv_backtests (device_id, bot_id, bot_name, pair, timeframe, source, start_balance, params, metrics, equity, drawdowns, trades)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
@@ -639,12 +643,13 @@ const ROUTES = [
         maxDrawdown: result.metrics.maxDrawdown, netReturn: result.metrics.roi, trades: result.metrics.trades,
       }), botId]);
     }
-    await logActivity(d, 'flask-conical', `Ran ${result.source === 'CSV' ? 'CSV' : 'simulated'} backtest — ${p.pair} ${p.timeframe} (${result.metrics.trades} trades, PF ${result.metrics.profitFactor})`, 'Test');
+    if (d) await logActivity(d, 'flask-conical', `Ran ${result.source === 'CSV' ? 'CSV' : 'simulated'} backtest — ${p.pair} ${p.timeframe} (${result.metrics.trades} trades, PF ${result.metrics.profitFactor})`, 'Test');
     ok(ctx, { ...result, bot_id: botId, bot_name: botName, saved });
   } },
   { method: 'POST', pattern: /^\/v1\/backtests\/import$/, handler: async (ctx) => {
     assertDeviceOrAdmin(ctx);
-    const d = deviceOf(ctx);
+    const isAdmin = adminOk(ctx);
+    const d = isAdmin ? deviceOf(ctx, { required: false }) : deviceOf(ctx);
     const b = ctx.body || {};
     const csv = vStr(b.csv, 'csv', { min: 10, max: 1_000_000 });
     const result = parseTradeCsv(csv, {
@@ -655,11 +660,13 @@ const ROUTES = [
     result.source = b.filename ? `CSV: ${String(b.filename).slice(0, 80)}` : 'CSV';
     let botId = null, botName = String(b.filename || 'Imported CSV').slice(0, 120);
     if (b.bot_id && UUID_RE.test(String(b.bot_id))) {
-      const [bot] = await q('SELECT id, name FROM pipv_bots WHERE id = $1 AND device_id = $2 LIMIT 1', [b.bot_id, d]);
+      const [bot] = isAdmin
+        ? await q('SELECT id, name FROM pipv_bots WHERE id = $1 LIMIT 1', [b.bot_id])
+        : await q('SELECT id, name FROM pipv_bots WHERE id = $1 AND device_id = $2 LIMIT 1', [b.bot_id, d]);
       if (bot) { botId = bot.id; botName = bot.name; }
     }
     let saved = null;
-    if (b.save !== false) {
+    if (b.save !== false && d) {
       const [row] = await x(
         `INSERT INTO pipv_backtests (device_id, bot_id, bot_name, pair, timeframe, source, start_balance, params, metrics, equity, drawdowns, trades)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
@@ -674,7 +681,7 @@ const ROUTES = [
         maxDrawdown: result.metrics.maxDrawdown, netReturn: result.metrics.roi, trades: result.metrics.trades,
       }), botId]);
     }
-    await logActivity(d, 'file-spreadsheet', `Imported ${result.metrics.trades} real trades from CSV`, 'Import');
+    if (d) await logActivity(d, 'file-spreadsheet', `Imported ${result.metrics.trades} real trades from CSV`, 'Import');
     ok(ctx, { ...result, bot_id: botId, bot_name: botName, saved });
   } },
   { method: 'GET', pattern: /^\/v1\/backtests$/, handler: async (ctx) => {
