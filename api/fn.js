@@ -484,6 +484,23 @@ const ROUTES = [
     ok(ctx, totals, 15);
   } },
 
+  // ---- admin: list every known vault (device discovery for the control plane)
+  { method: 'GET', pattern: /^\/v1\/devices$/, handler: async (ctx) => {
+    if (!adminOk(ctx)) throw httpError(401, 'admin_required', 'this endpoint requires the x-admin-token control-plane header');
+    const rows = await q(`
+      SELECT d.device_id,
+             (SELECT count(*)::int FROM pipv_bots b WHERE b.device_id = d.device_id) AS bots,
+             (SELECT count(*)::int FROM pipv_backtests t WHERE t.device_id = d.device_id) AS backtests,
+             (SELECT count(*)::int FROM pipv_presets p WHERE p.device_id = d.device_id) AS presets,
+             max(d.created_at) AS last_active
+      FROM (SELECT device_id, created_at FROM pipv_activity
+            UNION ALL SELECT device_id, created_at FROM pipv_bots
+            UNION ALL SELECT device_id, created_at FROM pipv_backtests
+            UNION ALL SELECT device_id, created_at FROM pipv_presets) d
+      GROUP BY d.device_id ORDER BY last_active DESC LIMIT 200`);
+    ok(ctx, { count: rows.length, devices: rows });
+  } },
+
   // ---- bots
   { method: 'GET', pattern: /^\/v1\/bots$/, handler: async (ctx) => {
     const d = deviceOf(ctx);

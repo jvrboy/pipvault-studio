@@ -515,3 +515,20 @@ test('bot version add updates current file + archives', async () => {
   assert.ok(sqls.some((s) => /INSERT INTO pipv_versions/.test(s)));
   assert.ok(sqls.some((s) => /UPDATE pipv_bots SET version/.test(s)));
 });
+
+test('admin devices endpoint: enumerates vaults; non-admin rejected', async () => {
+  const pool = makeFakePool();
+  pool.next = (i, { sql }) => {
+    if (/GROUP BY d\.device_id/.test(sql)) {
+      return { rows: [{ device_id: 'dev-aaaa-1111', bots: 2, backtests: 5, presets: 1, last_active: new Date().toISOString() }] };
+    }
+    return { rows: [] };
+  };
+  usePool(pool);
+  const denied = await call('GET', '/v1/devices', { headers: DEV });
+  assert.equal(denied.res.status, 401);
+  const r = await call('GET', '/v1/devices', { headers: ADMIN });
+  assert.equal(r.res.status, 200);
+  assert.equal(r.json.count, 1);
+  assert.equal(r.json.devices[0].bots, 2);
+});
